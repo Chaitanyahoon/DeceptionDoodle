@@ -20,6 +20,7 @@ export class PeerManager {
     private maxReconnectAttempts: number = 5;
     private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     private initPromise: Promise<string> | null = null;
+    private iceServersPromise: Promise<RTCIceServer[]> | null = null;
     private _isDestroyed: boolean = false;
     public myId: string = '';
     public isHost: boolean = false;
@@ -33,6 +34,55 @@ export class PeerManager {
      */
     isReady(): boolean {
         return Boolean(this.peer && !this._isDestroyed && this.myId);
+    }
+
+    /**
+     * Resolve STUN + optional TURN ICE servers from /api/ice-servers with env fallback.
+     */
+    private resolveIceServers(): Promise<RTCIceServer[]> {
+        if (this.iceServersPromise) return this.iceServersPromise;
+
+        const fallbackServers: RTCIceServer[] = [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' },
+            { urls: 'stun:stun.cloudflare.com:3478' }
+        ];
+        const envTurnUrls = import.meta.env?.VITE_TURN_URLS || import.meta.env?.VITE_TURN_URL;
+        if (envTurnUrls) {
+            const urls = String(envTurnUrls).split(',').map((u: string) => u.trim()).filter(Boolean);
+            if (urls.length > 0) {
+                fallbackServers.push({
+                    urls: urls.length === 1 ? urls[0] : urls,
+                    username: import.meta.env?.VITE_TURN_USERNAME || undefined,
+                    credential: import.meta.env?.VITE_TURN_CREDENTIAL || undefined
+                });
+            }
+        }
+
+        this.iceServersPromise = (async () => {
+            if (typeof fetch === 'undefined') return fallbackServers;
+            try {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), 2500);
+                const resp = await fetch('/api/ice-servers', {
+                    cache: 'no-store',
+                    signal: controller.signal
+                });
+                clearTimeout(timer);
+
+                if (resp.ok) {
+                    const data = (await resp.json()) as { iceServers?: unknown };
+                    if (Array.isArray(data.iceServers) && data.iceServers.length > 0) {
+                        return data.iceServers as RTCIceServer[];
+                    }
+                }
+            } catch {
+                // Fall back cleanly to default STUN + static env TURN
+            }
+            return fallbackServers;
+        })();
+
+        return this.iceServersPromise;
     }
 
     /**
@@ -50,7 +100,7 @@ export class PeerManager {
 
         this._isDestroyed = false;
 
-        this.initPromise = new Promise((resolve, reject) => {
+        this.initPromise = this.resolveIceServers().then((iceServers) => new Promise((resolve, reject) => {
             if (this.peer) {
                 try {
                     this.peer.destroy();
@@ -62,19 +112,6 @@ export class PeerManager {
 
             const idToClaim = hostId || this.generateShortId();
             let settled = false;
-
-            const iceServers: RTCIceServer[] = [
-                { urls: 'stun:stun.l.google.com:19302' },
-                { urls: 'stun:stun1.l.google.com:19302' }
-            ];
-            const turnUrl = import.meta.env?.VITE_TURN_URL;
-            if (turnUrl) {
-                iceServers.push({
-                    urls: turnUrl,
-                    username: import.meta.env?.VITE_TURN_USERNAME || undefined,
-                    credential: import.meta.env?.VITE_TURN_CREDENTIAL || undefined
-                });
-            }
 
             const peer = new Peer(idToClaim, {
                 debug: 1,
@@ -115,7 +152,7 @@ export class PeerManager {
                 console.warn('Peer connection closed');
                 this.attemptReconnection();
             });
-        });
+        }));
 
         return this.initPromise;
     }

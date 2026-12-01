@@ -12,7 +12,6 @@ interface LoadingScreenProps {
 const LOADING_MESSAGES = [
     'SHARPENING PENCILS...',
     'MIXING COLORS...',
-    'SUMMONING ARTISTS...',
     'PREPPING THE CANVAS...',
     'HIDING THE FAKE...'
 ];
@@ -23,25 +22,25 @@ const STATUS_META: Record<
 > = {
     connecting: {
         label: 'Connecting P2P',
-        subtitle: 'Establishing direct WebRTC link with the room...',
+        subtitle: 'Setting up direct peer connection...',
         badgeClass: 'bg-emerald-100 text-emerald-900',
         isFailure: false
     },
     reconnecting: {
         label: 'Reconnecting',
-        subtitle: 'Restoring your seat and canvas state...',
+        subtitle: 'Restoring your room session...',
         badgeClass: 'bg-yellow-100 text-yellow-900',
         isFailure: false
     },
     disconnected: {
         label: 'Disconnected',
-        subtitle: 'Peer connection closed. Check your network or host room.',
+        subtitle: 'Peer connection closed. Check your network or room code.',
         badgeClass: 'bg-amber-100 text-amber-900',
         isFailure: true
     },
     error: {
         label: 'Connection Failed',
-        subtitle: 'Could not reach the room host. Verify the room link or try again.',
+        subtitle: 'Could not reach the room host. Check the room link or retry.',
         badgeClass: 'bg-red-100 text-red-900',
         isFailure: true
     }
@@ -55,7 +54,7 @@ const LoadingScreen: React.FC<LoadingScreenProps> = ({ status, text, onRetry, on
         if (text || STATUS_META[status].isFailure) return;
         const interval = setInterval(() => {
             setMsgIndex((prev) => (prev + 1) % LOADING_MESSAGES.length);
-        }, 1600);
+        }, 1800);
         return () => clearInterval(interval);
     }, [status, text]);
 
@@ -73,15 +72,9 @@ const LoadingScreen: React.FC<LoadingScreenProps> = ({ status, text, onRetry, on
         <div
             role="status"
             aria-live="polite"
-            className="flex flex-col items-center justify-center min-h-[100dvh] w-full bg-[#1E88E5] relative overflow-hidden px-4 py-8"
+            className="flex flex-col items-center justify-center min-h-[100dvh] w-full bg-[#1E88E5] px-4 py-8"
         >
-            {/* Subtle ambient doodle shapes */}
-            <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-                <div className="absolute -top-16 -left-16 w-48 h-48 rounded-full bg-white/10 border-[3px] border-black/15 motion-safe:animate-pulse" />
-                <div className="absolute -bottom-20 -right-12 w-56 h-56 rounded-[2.5rem] rotate-12 bg-[#FFEB3B]/20 border-[3px] border-black/15" />
-            </div>
-
-            <div className="relative z-10 flex flex-col items-center max-w-md w-full gap-6 sm:gap-7">
+            <div className="flex flex-col items-center max-w-md w-full gap-6">
                 <BrandLogo size="lg" />
 
                 <div className="card-cartoon px-6 sm:px-8 py-6 w-full text-center space-y-4">
@@ -100,10 +93,9 @@ const LoadingScreen: React.FC<LoadingScreenProps> = ({ status, text, onRetry, on
                         </span>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-1">
                         <h2
-                            key={headline}
-                            className={`text-xl sm:text-2xl font-black tracking-tight animate-in fade-in duration-300 ${
+                            className={`text-xl sm:text-2xl font-black tracking-tight ${
                                 meta.isFailure ? 'text-red-600' : 'text-black'
                             }`}
                         >
@@ -116,8 +108,8 @@ const LoadingScreen: React.FC<LoadingScreenProps> = ({ status, text, onRetry, on
 
                     {!meta.isFailure && (
                         <div className="pt-1">
-                            <div className="h-4 w-full bg-slate-100 border-[3px] border-black rounded-full overflow-hidden shadow-inner">
-                                <div className="h-full w-2/5 rounded-full bg-[#FFEB3B] border-r-[3px] border-black animate-loading-sweep" />
+                            <div className="h-5 w-full bg-slate-100 border-[3px] border-black rounded-full overflow-hidden p-0.5">
+                                <div className="h-full w-2/5 rounded-full bg-[#FFEB3B] border-2 border-black animate-loading-sweep" />
                             </div>
                         </div>
                     )}

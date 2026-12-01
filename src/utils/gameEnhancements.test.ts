@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { AchievementManager, wordCategoryManager } from './gameEnhancements';
+import { AchievementManager } from './gameEnhancements';
 import {
   AVATAR_COLORS,
   AVATAR_EYES,
@@ -9,7 +9,9 @@ import {
   getAvatarById,
   parseAvatarTraits
 } from '../data/avatars';
-import { DIFFICULTY_WORDS, WORD_BANK } from '../data/words';
+import { OFFLINE_FALLBACK_WORDS } from '../data/words';
+import { DIFFICULTY_WORDS, WORD_BANK, pickWords } from '../../server/wordBank';
+import { resolveServerIceServers } from '../../server/iceServers';
 
 describe('AchievementManager', () => {
   test('should unlock first-game achievement when gamesPlayed >= 1', () => {
@@ -65,29 +67,44 @@ describe('AchievementManager', () => {
   });
 });
 
-describe('WordCategoryManager', () => {
-  test('returns unique words for a category and resets gracefully when exhausted', () => {
-    const used = new Set<string>();
-    const pick = wordCategoryManager.getRandomWords('Animals', 3, used);
-    expect(pick).toHaveLength(3);
-    expect(new Set(pick).size).toBe(3);
-
-    const allAnimals = wordCategoryManager.getCategory('Animals');
-    allAnimals.forEach(w => used.add(w));
-    const fallbackPick = wordCategoryManager.getRandomWords('Animals', 3, used);
-    expect(fallbackPick).toHaveLength(3);
-  });
-
-  test('provides 500+ total words and selects by difficulty tier without repeats', () => {
+describe('Server wordBank', () => {
+  test('provides 500+ total words kept separate from minimal offline client fallback', () => {
     expect(WORD_BANK.length).toBeGreaterThanOrEqual(500);
     expect(DIFFICULTY_WORDS.easy.length).toBeGreaterThanOrEqual(150);
     expect(DIFFICULTY_WORDS.medium.length).toBeGreaterThanOrEqual(150);
     expect(DIFFICULTY_WORDS.hard.length).toBeGreaterThanOrEqual(100);
+    expect(OFFLINE_FALLBACK_WORDS.length).toBeLessThanOrEqual(20);
+  });
 
-    const used = new Set<string>();
-    const hardPick = wordCategoryManager.getWordsByDifficulty('hard', 3, used);
+  test('picks unique words by difficulty tier without repeating excluded words and resets when exhausted', () => {
+    const hardPick = pickWords({ difficulty: 'hard', count: 3 });
     expect(hardPick).toHaveLength(3);
+    expect(new Set(hardPick).size).toBe(3);
     hardPick.forEach(w => expect(DIFFICULTY_WORDS.hard).toContain(w));
+
+    const resetPick = pickWords({ difficulty: 'easy', count: 3, exclude: DIFFICULTY_WORDS.easy });
+    expect(resetPick).toHaveLength(3);
+  });
+});
+
+describe('Server ICE / TURN resolver', () => {
+  test('returns public STUN defaults without TURN credentials when unconfigured', async () => {
+    const res = await resolveServerIceServers({});
+    expect(res.hasTurn).toBe(false);
+    expect(res.iceServers.length).toBeGreaterThanOrEqual(3);
+  });
+
+  test('includes TURN servers and credentials when configured in server env', async () => {
+    const res = await resolveServerIceServers({
+      TURN_URLS: 'turn:turn.example.com:3478?transport=udp, turns:turn.example.com:5349?transport=tcp',
+      TURN_USERNAME: 'demo-user',
+      TURN_CREDENTIAL: 'demo-secret'
+    });
+    expect(res.hasTurn).toBe(true);
+    const turnEntry = res.iceServers.find(s => s.username === 'demo-user');
+    expect(turnEntry).toBeDefined();
+    expect(turnEntry?.credential).toBe('demo-secret');
+    expect(Array.isArray(turnEntry?.urls)).toBe(true);
   });
 });
 

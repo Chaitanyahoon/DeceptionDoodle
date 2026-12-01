@@ -1,6 +1,5 @@
 import React, { useRef, useEffect, useState, useImperativeHandle, forwardRef, useCallback } from 'react';
 import type { CanvasRef, DrawStroke, DrawingTool, ShapeKind, StrokeBatch } from '../network/types';
-import { hapticFeedback } from '../utils/mobile';
 import { validateSafeImageDataUrl } from '../utils/validation';
 
 interface GameCanvasProps {
@@ -345,7 +344,9 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
         if (isAdmin) return;
         if ('touches' in e) {
             e.preventDefault();
-            hapticFeedback.light();
+            if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+                navigator.vibrate(10);
+            }
         }
 
         const { x, y } = getInternalPos(e);

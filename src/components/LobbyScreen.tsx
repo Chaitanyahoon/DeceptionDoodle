@@ -151,9 +151,27 @@ const LobbyScreen = () => {
                             <div className="space-y-2">
                                 <div className="flex items-center justify-between">
                                     <label className="text-xs text-gray-600 font-black uppercase tracking-wider">Rounds</label>
-                                    <span className="text-xs font-black bg-yellow-100 border-2 border-black px-2 py-0.5 rounded-lg">
-                                        {settings.rounds} {settings.rounds === 1 ? 'Round' : 'Rounds'}
-                                    </span>
+                                    <div className="flex items-center gap-1.5">
+                                        <button
+                                            type="button"
+                                            aria-label="Decrease rounds"
+                                            onClick={() => setSettings(s => ({ ...s, rounds: Math.max(1, s.rounds - 1) }))}
+                                            className="w-7 h-7 rounded-lg border-2 border-black bg-white font-black hover:bg-gray-100"
+                                        >
+                                            -
+                                        </button>
+                                        <span className="text-xs font-black bg-yellow-100 border-2 border-black px-2.5 py-1 rounded-lg min-w-[74px] text-center">
+                                            {settings.rounds} {settings.rounds === 1 ? 'Round' : 'Rounds'}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            aria-label="Increase rounds"
+                                            onClick={() => setSettings(s => ({ ...s, rounds: Math.min(10, s.rounds + 1) }))}
+                                            className="w-7 h-7 rounded-lg border-2 border-black bg-white font-black hover:bg-gray-100"
+                                        >
+                                            +
+                                        </button>
+                                    </div>
                                 </div>
                                 <div className="grid grid-cols-3 gap-2">
                                     {[
@@ -165,52 +183,43 @@ const LobbyScreen = () => {
                                             key={r.value}
                                             type="button"
                                             onClick={() => setSettings(s => ({ ...s, rounds: r.value }))}
-                                            className={`py-2 px-2 rounded-xl font-black border-[3px] transition-all flex flex-col items-center leading-tight ${
+                                            className={`py-2 px-2 rounded-xl font-black border-[2.5px] transition-transform flex flex-col items-center leading-tight ${
                                                 settings.rounds === r.value
                                                     ? 'bg-[#FFEB3B] border-black text-black shadow-[3px_3px_0px_#000] -translate-y-0.5'
                                                     : 'bg-white border-black text-gray-500 hover:bg-gray-50'
                                             }`}
                                         >
-                                            <span className="text-base">{r.value}</span>
+                                            <span className="text-sm">{r.value}</span>
                                             <span className="text-[10px] font-bold uppercase opacity-75">{r.hint}</span>
                                         </button>
                                     ))}
-                                </div>
-                                <div className="flex items-center gap-2 pt-0.5">
-                                    <button
-                                        type="button"
-                                        aria-label="Decrease rounds"
-                                        onClick={() => setSettings(s => ({ ...s, rounds: Math.max(1, s.rounds - 1) }))}
-                                        className="w-9 h-9 rounded-xl border-2 border-black bg-white font-black hover:bg-gray-100"
-                                    >
-                                        -
-                                    </button>
-                                    <input
-                                        type="range"
-                                        min={1}
-                                        max={10}
-                                        value={settings.rounds}
-                                        aria-label="Custom rounds"
-                                        onChange={(e) => setSettings(s => ({ ...s, rounds: Number(e.target.value) }))}
-                                        className="flex-1 accent-black cursor-pointer"
-                                    />
-                                    <button
-                                        type="button"
-                                        aria-label="Increase rounds"
-                                        onClick={() => setSettings(s => ({ ...s, rounds: Math.min(10, s.rounds + 1) }))}
-                                        className="w-9 h-9 rounded-xl border-2 border-black bg-white font-black hover:bg-gray-100"
-                                    >
-                                        +
-                                    </button>
                                 </div>
                             </div>
 
                             <div className="space-y-2">
                                 <div className="flex items-center justify-between">
                                     <label className="text-xs text-gray-600 font-black uppercase tracking-wider">Draw Time</label>
-                                    <span className="text-xs font-black bg-yellow-100 border-2 border-black px-2 py-0.5 rounded-lg">
-                                        {settings.drawTime}s per turn
-                                    </span>
+                                    <div className="flex items-center gap-1.5">
+                                        <button
+                                            type="button"
+                                            aria-label="Decrease draw time"
+                                            onClick={() => setSettings(s => ({ ...s, drawTime: Math.max(30, s.drawTime - 15) }))}
+                                            className="w-7 h-7 rounded-lg border-2 border-black bg-white font-black hover:bg-gray-100"
+                                        >
+                                            -
+                                        </button>
+                                        <span className="text-xs font-black bg-yellow-100 border-2 border-black px-2.5 py-1 rounded-lg min-w-[74px] text-center">
+                                            {settings.drawTime}s
+                                        </span>
+                                        <button
+                                            type="button"
+                                            aria-label="Increase draw time"
+                                            onClick={() => setSettings(s => ({ ...s, drawTime: Math.min(120, s.drawTime + 15) }))}
+                                            className="w-7 h-7 rounded-lg border-2 border-black bg-white font-black hover:bg-gray-100"
+                                        >
+                                            +
+                                        </button>
+                                    </div>
                                 </div>
                                 <div className="grid grid-cols-3 gap-2">
                                     {[
@@ -222,44 +231,16 @@ const LobbyScreen = () => {
                                             key={t.value}
                                             type="button"
                                             onClick={() => setSettings(s => ({ ...s, drawTime: t.value }))}
-                                            className={`py-2 px-2 rounded-xl font-black border-[3px] transition-all flex flex-col items-center leading-tight ${
+                                            className={`py-2 px-2 rounded-xl font-black border-[2.5px] transition-transform flex flex-col items-center leading-tight ${
                                                 settings.drawTime === t.value
                                                     ? 'bg-[#FFEB3B] border-black text-black shadow-[3px_3px_0px_#000] -translate-y-0.5'
                                                     : 'bg-white border-black text-gray-500 hover:bg-gray-50'
                                             }`}
                                         >
-                                            <span className="text-base">{t.value}s</span>
+                                            <span className="text-sm">{t.value}s</span>
                                             <span className="text-[10px] font-bold uppercase opacity-75">{t.hint}</span>
                                         </button>
                                     ))}
-                                </div>
-                                <div className="flex items-center gap-2 pt-0.5">
-                                    <button
-                                        type="button"
-                                        aria-label="Decrease draw time"
-                                        onClick={() => setSettings(s => ({ ...s, drawTime: Math.max(30, s.drawTime - 15) }))}
-                                        className="w-9 h-9 rounded-xl border-2 border-black bg-white font-black hover:bg-gray-100"
-                                    >
-                                        -
-                                    </button>
-                                    <input
-                                        type="range"
-                                        min={30}
-                                        max={120}
-                                        step={15}
-                                        value={settings.drawTime}
-                                        aria-label="Custom draw time"
-                                        onChange={(e) => setSettings(s => ({ ...s, drawTime: Number(e.target.value) }))}
-                                        className="flex-1 accent-black cursor-pointer"
-                                    />
-                                    <button
-                                        type="button"
-                                        aria-label="Increase draw time"
-                                        onClick={() => setSettings(s => ({ ...s, drawTime: Math.min(120, s.drawTime + 15) }))}
-                                        className="w-9 h-9 rounded-xl border-2 border-black bg-white font-black hover:bg-gray-100"
-                                    >
-                                        +
-                                    </button>
                                 </div>
                             </div>
                         </div>

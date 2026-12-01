@@ -12,7 +12,7 @@ import type {
     StrokeAction
 } from '../network/types';
 import { INITIAL_GAME_STATE } from '../network/types';
-import { wordCategoryManager } from '../utils/gameEnhancements';
+import { fetchWordChoices } from '../utils/wordService';
 import {
     ALL_GUESSED_DRAWER_BONUS,
     calculateGuessScores,
@@ -43,6 +43,7 @@ export const useGameHost = (
 
     const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const usedWordsRef = useRef<Set<string>>(new Set());
+    const turnRequestIdRef = useRef<number>(0);
     const drawerQueueRef = useRef<string[]>([]);
     const currentRoundRef = useRef(1);
     const votesRef = useRef<Map<string, string>>(new Map());
@@ -442,39 +443,46 @@ export const useGameHost = (
             const isNewRound = currentState.currentState !== 'DRAWING';
             if (isNewRound) {
                 clearAllCanvases();
+                const reqId = ++turnRequestIdRef.current;
                 const difficulty = currentState.settings.difficulty || 'mix';
-                const words = wordCategoryManager.getWordsByDifficulty(difficulty, 3, usedWordsRef.current);
-                const word = words[Math.floor(Math.random() * words.length)] || 'Apple';
-                usedWordsRef.current.add(word);
+                void fetchWordChoices(difficulty, 3, usedWordsRef.current).then((words) => {
+                    if (turnRequestIdRef.current !== reqId || stateRef.current.currentState === 'LOBBY') {
+                        return;
+                    }
+                    const word = words[Math.floor(Math.random() * words.length)] || 'Apple';
+                    usedWordsRef.current.add(word);
 
-                const connectedIds = currentState.players.filter(p => p.isConnected !== false).map(p => p.id);
-                const fakeId = connectedIds[Math.floor(Math.random() * connectedIds.length)];
+                    const connectedIds = stateRef.current.players
+                        .filter(p => p.isConnected !== false)
+                        .map(p => p.id);
+                    const fakeId = connectedIds[Math.floor(Math.random() * connectedIds.length)];
 
-                setGameState(prev => ({
-                    ...prev,
-                    currentState: 'DRAWING',
-                    round: currentRoundRef.current,
-                    currentDrawerId: nextDrawerId,
-                    fakeArtistId: fakeId,
-                    wordToGuess: word,
-                    prompt: word,
-                    hint: undefined,
-                    roundSummary: undefined,
-                    timer: 15,
-                    players: prev.players.map(p => ({ ...p, hasGuessed: false, hasVoted: false })),
-                    chatMessages: [
-                        ...prev.chatMessages,
-                        {
-                            id: String(Date.now()),
-                            playerId: 'SYSTEM',
-                            playerName: 'System',
-                            text: `Round ${currentRoundRef.current}: ${prev.players.find(p => p.id === nextDrawerId)?.name || 'Artist'} is adding a stroke!`,
-                            type: 'SYSTEM',
-                            timestamp: Date.now()
-                        }
-                    ]
-                }));
-                startTimer(15, 15);
+                    setGameState(prev => ({
+                        ...prev,
+                        currentState: 'DRAWING',
+                        round: currentRoundRef.current,
+                        currentDrawerId: nextDrawerId,
+                        fakeArtistId: fakeId,
+                        wordToGuess: word,
+                        prompt: word,
+                        hint: undefined,
+                        roundSummary: undefined,
+                        timer: 15,
+                        players: prev.players.map(p => ({ ...p, hasGuessed: false, hasVoted: false })),
+                        chatMessages: [
+                            ...prev.chatMessages,
+                            {
+                                id: String(Date.now()),
+                                playerId: 'SYSTEM',
+                                playerName: 'System',
+                                text: `Round ${currentRoundRef.current}: ${prev.players.find(p => p.id === nextDrawerId)?.name || 'Artist'} is adding a stroke!`,
+                                type: 'SYSTEM',
+                                timestamp: Date.now()
+                            }
+                        ]
+                    }));
+                    startTimer(15, 15);
+                });
             } else {
                 setGameState(prev => ({
                     ...prev,
@@ -513,35 +521,40 @@ export const useGameHost = (
         }
 
         clearAllCanvases();
+        const reqId = ++turnRequestIdRef.current;
         const difficulty = currentState.settings.difficulty || 'mix';
-        const words = wordCategoryManager.getWordsByDifficulty(difficulty, 3, usedWordsRef.current);
+        void fetchWordChoices(difficulty, 3, usedWordsRef.current).then((words) => {
+            if (turnRequestIdRef.current !== reqId || stateRef.current.currentState === 'LOBBY') {
+                return;
+            }
 
-        setGameState(prev => ({
-            ...prev,
-            currentState: 'WORD_SELECTION',
-            currentDrawerId: nextDrawerId,
-            round: currentRoundRef.current,
-            wordChoices: words,
-            timer: 30,
-            prompt: '',
-            wordToGuess: '',
-            hint: undefined,
-            roundSummary: undefined,
-            players: prev.players.map(p => ({ ...p, hasGuessed: false, hasVoted: false })),
-            chatMessages: [
-                ...prev.chatMessages,
-                {
-                    id: String(Date.now()),
-                    playerId: 'SYSTEM',
-                    playerName: 'System',
-                    text: `Round ${currentRoundRef.current}. ${prev.players.find(p => p.id === nextDrawerId)?.name || 'Someone'} is choosing a word!`,
-                    type: 'SYSTEM',
-                    timestamp: Date.now()
-                }
-            ]
-        }));
+            setGameState(prev => ({
+                ...prev,
+                currentState: 'WORD_SELECTION',
+                currentDrawerId: nextDrawerId,
+                round: currentRoundRef.current,
+                wordChoices: words,
+                timer: 30,
+                prompt: '',
+                wordToGuess: '',
+                hint: undefined,
+                roundSummary: undefined,
+                players: prev.players.map(p => ({ ...p, hasGuessed: false, hasVoted: false })),
+                chatMessages: [
+                    ...prev.chatMessages,
+                    {
+                        id: String(Date.now()),
+                        playerId: 'SYSTEM',
+                        playerName: 'System',
+                        text: `Round ${currentRoundRef.current}. ${prev.players.find(p => p.id === nextDrawerId)?.name || 'Someone'} is choosing a word!`,
+                        type: 'SYSTEM',
+                        timestamp: Date.now()
+                    }
+                ]
+            }));
 
-        startTimer(30, 30);
+            startTimer(30, 30);
+        });
     }, [clearAllCanvases, startTimer]);
 
     const startNextTurnRef = useRef(startNextTurn);
@@ -674,6 +687,7 @@ export const useGameHost = (
 
     const startGame = (mode: GameMode = 'CLASSIC') => {
         const safeMode: GameMode = mode === 'FAKE_ARTIST' ? 'FAKE_ARTIST' : 'CLASSIC';
+        turnRequestIdRef.current += 1;
         if (timerRef.current) clearInterval(timerRef.current);
         if (turnEndTimeoutRef.current) {
             clearTimeout(turnEndTimeoutRef.current);

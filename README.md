@@ -56,22 +56,30 @@ src/
 │   └── WordSelectionPanel.tsx# 3-word choice overlay
 ├── data/
 │   ├── avatars.tsx           # Modular SVG character renderer & presets
-│   └── words.ts              # 500+ Easy / Medium / Hard secret words
+│   └── words.ts              # Word difficulty types & offline fallback
 ├── hooks/
 │   ├── useGameHost.ts        # Host-authoritative state, validation & timers
 │   ├── useGameClient.ts      # Client P2P sync & reconnect monitor
 │   └── useToast.ts           # Toast context hook
 ├── network/
 │   ├── PeerContext.tsx       # Per-tab PeerJS session lifecycle
-│   ├── PeerManager.ts        # WebRTC DataConnection & ICE/TURN configuration
+│   ├── PeerManager.ts        # WebRTC DataConnection & ICE/TURN resolver
 │   └── types.ts              # Game state & protocol message contracts
 └── utils/
-    ├── gameEnhancements.ts   # Difficulty word pools & achievement evaluator
+    ├── gameEnhancements.ts   # Difficulty settings & achievement evaluator
     ├── gameLogic.ts          # Pure sanitization, scoring & vote tallying
-    ├── mobile.ts             # Haptics & responsive helpers
     ├── networkUtils.ts       # Exponential backoff & connection monitor
-    ├── SoundManager.ts       # Web Audio SFX synthesizer
-    └── validation.ts         # P2P stroke, image, chat & rate-limit guards
+    ├── SoundManager.ts       # Soft sine Web Audio SFX synthesizer
+    ├── validation.ts         # P2P stroke, image, chat & rate-limit guards
+    └── wordService.ts        # Host-side /api/words fetcher with fallback
+
+api/
+├── ice-servers.ts            # GET /api/ice-servers (STUN + optional TURN env)
+└── words.ts                  # GET/POST /api/words (serverless word sampler)
+
+server/
+├── iceServers.ts             # TURN / Metered.ca credential resolver
+└── wordBank.ts               # Server-only 500+ Easy / Medium / Hard words
 ```
 
 ---
@@ -85,10 +93,10 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. To test multiplayer locally, create a room in Tab 1, copy the join link, and open it in Tab 2.
+Open `http://localhost:5173`. Both `/api/words` and `/api/ice-servers` are mounted automatically in the Vite dev server. To test multiplayer locally, create a room in Tab 1, copy the join link, and open it in Tab 2.
 
 ### Scripts
-- `npm run dev` — Start Vite dev server
+- `npm run dev` — Start Vite dev server (includes `/api/words` & `/api/ice-servers`)
 - `npm run build` — Type-check (`tsc -b`) and build production bundle
 - `npm run lint` — Run ESLint
 - `npm test -- --run` — Run Vitest unit tests
@@ -97,11 +105,10 @@ Open `http://localhost:5173`. To test multiplayer locally, create a room in Tab 
 
 ## Deployment (Vercel)
 
-Static hosting on **Vercel** works directly with the included [`vercel.json`](vercel.json) SPA rewrites and security headers.
+**Vercel** serves the Vite frontend alongside the serverless `/api/words` and `/api/ice-servers` functions via [`vercel.json`](vercel.json) (`/api/*` routes are excluded from SPA rewrites).
 
-> **WebRTC / NAT Note**: PeerJS uses public STUN servers (`stun.l.google.com:19302`) by default. For players behind strict corporate or mobile symmetric NATs, configure optional TURN environment variables in Vercel:
-> - `VITE_TURN_URL`
-> - `VITE_TURN_USERNAME`
-> - `VITE_TURN_CREDENTIAL`
+> **WebRTC / TURN Configuration**: PeerJS uses public Google and Cloudflare STUN servers by default. For players behind strict corporate or symmetric mobile NATs, set server-side environment variables in Vercel (see [`.env.example`](.env.example)):
+> - `TURN_URL` / `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL` — served dynamically via `/api/ice-servers` so TURN credentials stay off the client JS bundle
+> - Or `METERED_TURN_DOMAIN` + `METERED_TURN_SECRET_KEY` for ephemeral TURN REST credentials
 >
-> **Word Bank Security Note**: Words currently ship in `src/data/words.ts` for zero-backend play (chosen words are masked from guessers over P2P via `sanitizeStateForPlayer`). If you want to prevent inspecting the full word bank from the repository/bundle, serve words from a private Vercel Serverless Function (`/api/words`) instead.
+> **Word Bank Privacy**: The 500+ word list in `server/wordBank.ts` stays outside the static client bundle and is fetched only by the active room host through `/api/words`. Active secret words are masked per player over WebRTC by `sanitizeStateForPlayer`.

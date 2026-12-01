@@ -52,21 +52,35 @@
 
 @keyframes loading-sweep {
     0% {
-        transform: translateX(-120%);
+        transform: translateX(0%);
+    }
+    50% {
+        transform: translateX(150%);
     }
     100% {
-        transform: translateX(320%);
+        transform: translateX(0%);
+    }
+}
+
+@keyframes loading-pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.45;
     }
 }
 
 .animate-loading-sweep {
-    animation: loading-sweep 1.4s ease-in-out infinite;
+    animation: loading-sweep 1.6s ease-in-out infinite;
+    will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {
     .animate-loading-sweep {
-        animation: none;
-        transform: translateX(60%);
+        animation: loading-pulse 1.6s ease-in-out infinite;
+        width: 100%;
+        transform: none;
     }
 }
 
