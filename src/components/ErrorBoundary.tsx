@@ -52,23 +52,23 @@ export class ErrorBoundary extends React.Component<
     render() {
         if (this.state.hasError) {
             return (
-                <div className="min-h-screen w-full bg-gradient-to-br from-red-900/20 to-background text-white flex items-center justify-center p-4">
-                    <div className="max-w-md w-full bg-red-950/50 border-2 border-red-500 rounded-xl p-6 backdrop-blur">
+                <div className="min-h-screen w-full bg-[#1E88E5] text-black flex items-center justify-center p-4">
+                    <div className="card-cartoon max-w-md w-full p-6">
                         <div className="flex items-center gap-3 mb-4">
-                            <AlertTriangle size={32} className="text-red-400" />
-                            <h1 className="text-2xl font-bold">Oops! Something went wrong</h1>
+                            <AlertTriangle size={32} className="text-red-500" />
+                            <h1 className="text-2xl font-black">Oops! Something went wrong</h1>
                         </div>
 
-                        <p className="text-gray-300 mb-4">
+                        <p className="text-gray-700 font-medium mb-4">
                             We encountered an unexpected error. The game state may be corrupted.
                         </p>
 
                         {this.state.error && this.state.errorInfo && (
-                            <details className="mb-4 bg-red-900/30 p-3 rounded border border-red-700">
-                                <summary className="cursor-pointer font-mono text-sm text-red-300 hover:text-red-200">
+                            <details className="mb-4 bg-red-50 p-3 rounded-xl border-2 border-red-300">
+                                <summary className="cursor-pointer font-mono text-sm font-bold text-red-700 hover:text-red-900">
                                     Error Details
                                 </summary>
-                                <pre className="mt-2 text-xs text-red-200 overflow-auto max-h-48 whitespace-pre-wrap break-words">
+                                <pre className="mt-2 text-xs text-red-800 overflow-auto max-h-48 whitespace-pre-wrap break-words">
                                     {this.state.error.toString()}
                                     {'\n\n'}
                                     {this.state.errorInfo?.componentStack}
@@ -79,20 +79,20 @@ export class ErrorBoundary extends React.Component<
                         <div className="flex gap-3">
                             <button
                                 onClick={this.resetError}
-                                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg flex items-center justify-center gap-2 transition-colors"
+                                className="flex-1 btn-primary py-2.5 px-4 flex items-center justify-center gap-2"
                             >
                                 <RotateCcw size={18} />
                                 Try Again
                             </button>
                             <button
                                 onClick={() => window.location.reload()}
-                                className="flex-1 bg-gray-700 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-lg transition-colors"
+                                className="flex-1 btn-secondary py-2.5 px-4"
                             >
                                 Reload
                             </button>
                         </div>
 
-                        <p className="text-xs text-gray-400 mt-4 text-center">
+                        <p className="text-xs text-gray-500 font-medium mt-4 text-center">
                             If this keeps happening, try clearing your browser cache or joining a different room.
                         </p>
                     </div>

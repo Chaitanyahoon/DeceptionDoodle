@@ -1,12 +1,13 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { useGameHost } from '../hooks/useGameHost';
 import { useGameClient } from '../hooks/useGameClient';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { usePeer } from '../network/PeerContext';
 import GameCanvas from './GameCanvas';
-import type { CanvasRef, DrawStroke, StrokeBatch } from '../network/types';
+import type { CanvasRef, DrawingTool, GameSettings, StrokeAction } from '../network/types';
 import ResultsView from './ResultsView';
-import { Clock, Copy, Volume2, VolumeX, LogOut } from 'lucide-react';
+import VotingPanel from './VotingPanel';
+import { Clock, Copy, Volume2, VolumeX, LogOut, Send } from 'lucide-react';
 // import { motion, AnimatePresence } from 'framer-motion';
 
 import DrawingToolbar from './DrawingToolbar';
@@ -17,10 +18,11 @@ import LoadingScreen from './LoadingScreen'; // New Import
 import { v4 as uuidv4 } from 'uuid';
 import { soundManager } from '../utils/SoundManager';
 import { getAvatarById } from '../data/avatars';
+import { getHintMeta } from '../utils/gameLogic';
 import AvatarSelector from './AvatarSelector';
 import MobileTabs from './MobileTabs';
 import OnboardingTooltip from './OnboardingTooltip';
-// Connection status indicator removed from header simplification
+import { useToast } from '../hooks/useToast';
 
 // Session storage keys
 const ROOM_SESSION_KEY = 'deception-doodle-room-session';
@@ -30,10 +32,7 @@ interface RoomSession {
     roomId: string;
     playerName: string;
     avatarId: string;
-    settings?: {
-        rounds?: number;
-        drawTime?: number;
-    };
+    settings?: GameSettings;
     timestamp: number;
 }
 
@@ -41,27 +40,23 @@ const GameRoom = () => {
     // ... (rest of imports/hooks logic kept same for now) ...
     // Play BGM on mount - DISABLED per user request for "Subtle Interaction" only
     // useEffect(() => {
-    //     soundManager.playBGM();
-    //     return () => soundManager.stopBGM();
-    // }, []);
-
-    const [isMuted, setIsMuted] = useState(false);
+    const [isMuted, setIsMuted] = useState(() => soundManager.isMuted());
     const toggleMute = () => {
         const newMuted = !isMuted;
         setIsMuted(newMuted);
-        soundManager.setMusicVolume(newMuted ? 0 : 0.3);
+        soundManager.setMuted(newMuted);
+        if (!newMuted) soundManager.playPop();
     };
     const { id: roomId } = useParams<{ id: string }>();
     const location = useLocation();
     const navigate = useNavigate();
 
-    // Try to restore session data, fallback to location state
-    const getSessionData = () => {
-        const stored = localStorage.getItem(ROOM_SESSION_KEY);
+    // Try to restore per-tab session data once per roomId, fallback to location state
+    const sessionData = useMemo(() => {
+        const stored = sessionStorage.getItem(ROOM_SESSION_KEY);
         if (stored) {
             try {
                 const session: RoomSession = JSON.parse(stored);
-                // Check if this is the same room and session is recent (< 1 hour)
                 if (session.roomId === roomId && (Date.now() - session.timestamp) < 3600000) {
                     return session;
                 }
@@ -69,15 +64,13 @@ const GameRoom = () => {
                 console.warn('Failed to parse room session:', e);
             }
         }
-        // Fallback to location state
         return {
-            playerName: location.state?.playerName || "Anonymous",
-            avatarId: location.state?.avatarId || 'blob-yellow',
+            playerName: location.state?.playerName || 'Anonymous',
+            avatarId: location.state?.avatarId || 'detective',
             settings: location.state?.settings
         };
-    };
+    }, [roomId, location.state?.playerName, location.state?.avatarId, location.state?.settings]);
 
-    const sessionData = getSessionData();
     const playerName = sessionData.playerName;
     const avatarId = sessionData.avatarId;
     const settings = sessionData.settings;
@@ -90,13 +83,12 @@ const GameRoom = () => {
     // Auto-initialize if page refreshed or direct link
     useEffect(() => {
         if (!isInitialized && !initAttempted.current) {
-            console.log("GameRoom: Auto-initializing peer...");
             initAttempted.current = true;
             initialize().catch(err => console.error("Auto-init failed", err));
         }
     }, [isInitialized, initialize]);
 
-    // Save room session when we have valid data
+    // Save per-tab room session when we have valid data
     useEffect(() => {
         if (roomId && playerName && peerId) {
             const session: RoomSession = {
@@ -106,8 +98,7 @@ const GameRoom = () => {
                 settings,
                 timestamp: Date.now()
             };
-            localStorage.setItem(ROOM_SESSION_KEY, JSON.stringify(session));
-            console.log('Saved room session:', session);
+            sessionStorage.setItem(ROOM_SESSION_KEY, JSON.stringify(session));
         }
     }, [roomId, playerName, avatarId, settings, peerId]);
 
@@ -115,10 +106,7 @@ const GameRoom = () => {
     useEffect(() => {
         const handleVisibilityChange = () => {
             if (document.hidden) {
-                console.log('Page hidden - game may continue in background');
-            } else {
-                console.log('Page visible - checking connection...');
-                // Could add reconnection logic here if needed
+                // Backgrounded tab
             }
         };
 
@@ -127,28 +115,29 @@ const GameRoom = () => {
     }, []);
 
     const leaveGame = () => {
-        // Clear room session
-        localStorage.removeItem(ROOM_SESSION_KEY);
-        localStorage.removeItem(ROOM_STATE_KEY);
+        sessionStorage.removeItem(ROOM_SESSION_KEY);
+        sessionStorage.removeItem(ROOM_STATE_KEY);
 
-        // Clear peer session if not host (hosts keep their ID for creating new games)
         if (!isHost) {
             clearSession();
         }
 
-        // Navigate back to lobby
         navigate('/');
     };
-
-    type StrokeAction = DrawStroke | { type: 'UNDO' } | { type: 'START' } | { type: 'BATCH'; batch: StrokeBatch };
 
     const handleRemoteStroke = (stroke: StrokeAction) => {
         if (canvasRef.current) {
             if ('type' in stroke) {
                 if (stroke.type === 'UNDO') {
                     canvasRef.current.undo();
+                } else if (stroke.type === 'REDO') {
+                    canvasRef.current.redo();
                 } else if (stroke.type === 'START') {
                     canvasRef.current.saveHistory();
+                } else if (stroke.type === 'CLEAR') {
+                    canvasRef.current.clear(true);
+                } else if (stroke.type === 'SYNC') {
+                    canvasRef.current.loadImage(stroke.dataUrl);
                 } else if (stroke.type === 'BATCH') {
                     canvasRef.current.drawRemoteBatch(stroke.batch);
                 }
@@ -160,7 +149,14 @@ const GameRoom = () => {
 
     // Host Logic
     const isHost = peerId === roomId;
-    const hostLogic = useGameHost(isHost, playerName, avatarId, settings, handleRemoteStroke);
+    const hostLogic = useGameHost(
+        isHost,
+        playerName,
+        avatarId,
+        settings,
+        handleRemoteStroke,
+        () => canvasRef.current?.exportImage() || ''
+    );
 
     // Client Logic
     const clientLogic = useGameClient(roomId, playerName, avatarId, isHost, handleRemoteStroke);
@@ -187,7 +183,7 @@ const GameRoom = () => {
             const host = isHostRef.current;
             if (gs && rid) {
                 try {
-                    localStorage.setItem(ROOM_STATE_KEY, JSON.stringify({
+                    sessionStorage.setItem(ROOM_STATE_KEY, JSON.stringify({
                         roomId: rid,
                         gameState: gs,
                         isHost: host,
@@ -212,35 +208,131 @@ const GameRoom = () => {
         prevPlayerCount.current = gameState.players.length;
     }, [gameState.players.length]);
 
-    // SFX: Chat Message
+    // SFX: Chat Message & Correct Guess Chime
     const prevMsgCount = useRef(gameState.chatMessages.length);
     useEffect(() => {
         if (gameState.chatMessages.length > prevMsgCount.current) {
             const lastMsg = gameState.chatMessages[gameState.chatMessages.length - 1];
-            if (lastMsg.type !== 'SYSTEM') {
+            if (lastMsg?.isCorrect) {
+                soundManager.playSuccess();
+            } else if (lastMsg && lastMsg.type !== 'SYSTEM') {
                 soundManager.playMessage();
             }
         }
         prevMsgCount.current = gameState.chatMessages.length;
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [gameState.chatMessages.length]);
+    }, [gameState.chatMessages]);
+
+    // SFX: Phase Transitions (Host + Clients)
+    const prevPhaseRef = useRef(gameState.currentState);
+    useEffect(() => {
+        if (gameState.currentState !== prevPhaseRef.current) {
+            if (gameState.currentState === 'WORD_SELECTION' || gameState.currentState === 'DRAWING') {
+                soundManager.playTurnStart();
+            } else if (gameState.currentState === 'GUESSING') {
+                soundManager.playPop();
+            } else if (gameState.currentState === 'RESULTS') {
+                soundManager.playVictory();
+            }
+            prevPhaseRef.current = gameState.currentState;
+        }
+    }, [gameState.currentState]);
+
+    // SFX: Countdown Ticks (<= 5s)
+    const prevTimerRef = useRef(gameState.timer);
+    useEffect(() => {
+        if (
+            gameState.timer !== prevTimerRef.current &&
+            gameState.timer > 0 &&
+            gameState.timer <= 5 &&
+            (gameState.currentState === 'DRAWING' || gameState.currentState === 'GUESSING')
+        ) {
+            soundManager.playTick();
+        }
+        prevTimerRef.current = gameState.timer;
+    }, [gameState.timer, gameState.currentState]);
 
     
 
     const [hasCopied, setHasCopied] = useState(false);
+    const [quickGuess, setQuickGuess] = useState('');
     const canvasRef = useRef<CanvasRef>(null);
 
     // Drawing State
     const [drawingColor, setDrawingColor] = useState('#000000');
     const [brushSize, setBrushSize] = useState(5);
-    const [isEraser, setIsEraser] = useState(false);
-    const [isFillMode, setIsFillMode] = useState(false);
+    const [drawingTool, setDrawingTool] = useState<DrawingTool>('brush');
+
+    const { showToast } = useToast();
+    const handleUndo = () => {
+        canvasRef.current?.undo();
+        if (isHost) hostLogic.broadcastUndo();
+        else clientLogic.sendUndo();
+    };
+
+    const handleRedo = () => {
+        canvasRef.current?.redo();
+        if (isHost) hostLogic.broadcastRedo();
+        else clientLogic.sendRedo();
+    };
+
+    const handleClear = () => {
+        canvasRef.current?.clear();
+        if (isHost) hostLogic.broadcastClear();
+        else clientLogic.sendClear();
+    };
+
+    const shortcutsRef = useRef({ handleUndo, handleRedo, handleClear });
+    useEffect(() => {
+        shortcutsRef.current = { handleUndo, handleRedo, handleClear };
+    });
+
+    // Keyboard shortcuts for active drawer (U = Undo, R = Redo, C = Clear)
+    useEffect(() => {
+        if (gameState.currentState !== 'DRAWING' || peerId !== gameState.currentDrawerId) return;
+
+        const handleKeyDown = (e: KeyboardEvent) => {
+            const target = e.target as HTMLElement | null;
+            if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+                return;
+            }
+            const key = e.key.toLowerCase();
+            if (key === 'u') {
+                e.preventDefault();
+                shortcutsRef.current.handleUndo();
+            } else if (key === 'r') {
+                e.preventDefault();
+                shortcutsRef.current.handleRedo();
+            } else if (key === 'c') {
+                e.preventDefault();
+                shortcutsRef.current.handleClear();
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [gameState.currentState, gameState.currentDrawerId, peerId]);
 
     const copyRoomLink = () => {
         const joinLink = `${window.location.origin}/?join=${roomId}`;
         navigator.clipboard.writeText(joinLink);
+        showToast('Join link copied!', 'success');
         setHasCopied(true);
         setTimeout(() => setHasCopied(false), 2000);
+    };
+
+    const handleAvatarChange = (newId: string) => {
+        try {
+            localStorage.setItem('deception-doodle-player-avatar', newId);
+            const stored = sessionStorage.getItem(ROOM_SESSION_KEY);
+            if (stored) {
+                const parsed = JSON.parse(stored) as RoomSession;
+                sessionStorage.setItem(ROOM_SESSION_KEY, JSON.stringify({ ...parsed, avatarId: newId, timestamp: Date.now() }));
+            }
+        } catch {
+            // Ignore storage errors
+        }
+        if (isHost) hostLogic.updateAvatar(newId);
+        else clientLogic.changeAvatar(newId);
     };
 
     const handleSendMessage = (text: string) => {
@@ -263,11 +355,10 @@ const GameRoom = () => {
     // Check for session restoration when `roomId` changes.
     useEffect(() => {
         try {
-            const stored = localStorage.getItem(ROOM_SESSION_KEY);
+            const stored = sessionStorage.getItem(ROOM_SESSION_KEY);
             if (stored) {
                 const s = JSON.parse(stored) as { roomId?: string } | null;
                 if (s && s.roomId === roomId) {
-                    console.log('Found valid session data, attempting reconnection...');
                     setIsReconnecting(true);
                 }
             }
@@ -316,8 +407,9 @@ const GameRoom = () => {
     if (showBlockingLoad) {
         return (
             <LoadingScreen
-                status="connecting"
+                status={isReconnecting ? "reconnecting" : "connecting"}
                 text={isReconnecting ? "Reconnecting to Game..." : "Joining Game..."}
+                onBack={() => navigate('/')}
             />
         );
     }
@@ -328,12 +420,13 @@ const GameRoom = () => {
                 status="error"
                 text="Connection Failed"
                 onRetry={() => window.location.reload()}
+                onBack={() => navigate('/')}
             />
         );
     }
 
     return (
-        <div className="flex flex-col h-screen bg-pink-50 overflow-hidden relative selection:bg-yellow-200">
+        <div className="flex flex-col h-[100dvh] bg-[#FFFDF5] overflow-hidden relative selection:bg-yellow-200">
             {/* Reconnecting Banner */}
             {!isHost && connectionStatus === 'connecting' && (
                 <div className="absolute top-0 left-0 right-0 z-[60] bg-yellow-400 border-b-[3px] border-black p-2 flex items-center justify-center gap-2 animate-in slide-in-from-top">
@@ -341,41 +434,49 @@ const GameRoom = () => {
                     <span className="font-black font-mono text-sm uppercase">Reconnecting...</span>
                 </div>
             )}
-            {/* Background Pattern */}
-            <div className="absolute inset-0 opacity-10 pointer-events-none"
-                style={{
-                    backgroundImage: `radial-gradient(#000 1px, transparent 1px)`,
-                    backgroundSize: '24px 24px'
-                }}
-            />
 
             {/* HEADER */}
-            <header className="h-16 bg-white border-b-[3px] border-black flex items-center justify-between px-4 md:px-6 z-20 shrink-0">
-                <div className="flex items-center justify-between w-full">
-                    <div className="flex items-center gap-3">
+            <header className="h-14 sm:h-16 bg-white border-b-[3px] border-black flex items-center justify-between px-3 sm:px-6 z-20 shrink-0">
+                <div className="flex items-center justify-between w-full gap-2">
+                    <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                         <div
                             role="status"
                             aria-live="polite"
-                            className={`flex items-center gap-2 px-3 py-2 rounded-xl border-[3px] border-black min-w-[80px] justify-center bg-gradient-to-br from-yellow-300 to-yellow-200 shadow-[3px_3px_0px_#000] transition-transform ${gameState.timer <= 10 ? 'animate-pulse scale-105 ring-2 ring-red-300' : ''}`}
+                            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border-[3px] border-black min-w-[70px] justify-center bg-gradient-to-br from-yellow-300 to-yellow-200 shadow-[3px_3px_0px_#000] transition-transform ${gameState.timer <= 10 ? 'animate-pulse scale-105 ring-2 ring-red-300' : ''}`}
                         >
-                            <Clock className="w-4 h-4 text-black" />
-                            <span className="font-black font-mono ml-2">{gameState.timer}s</span>
+                            <Clock className="w-4 h-4 text-black shrink-0" />
+                            <span className="font-black font-mono text-sm">{gameState.timer}s</span>
                         </div>
 
-                        <div className="hidden md:flex items-center gap-6 ml-4">
+                        <div className="flex lg:hidden items-center gap-1.5 text-xs font-black truncate">
+                            <span className="bg-gray-100 border-2 border-black px-2 py-0.5 rounded-lg">
+                                R{gameState.round}/{gameState.settings.rounds}
+                            </span>
+                            <span className="text-gray-600 truncate">
+                                {gameState.gameMode === 'FAKE_ARTIST' ? 'FAKE' : 'CLASSIC'}
+                            </span>
+                        </div>
+
+                        <div className="hidden lg:flex items-center gap-5 ml-2">
                             <div className="text-sm font-black">Round {gameState.round}/{gameState.settings.rounds}</div>
                             <div className="text-sm font-black">Drawer: {gameState.players.find(p => p.id === gameState.currentDrawerId)?.name || 'Waiting...'}</div>
-                            <div className="text-sm font-black">Mode: {gameState.gameMode.toUpperCase()}</div>
+                            <div className="text-sm font-black">Mode: {gameState.gameMode === 'FAKE_ARTIST' ? 'FAKE ARTIST' : 'CLASSIC'}</div>
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-3">
-                        <button onClick={toggleMute} className="btn-icon hidden md:inline-flex" title="Toggle sound">
-                            {isMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}
+                    <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                        <button
+                            type="button"
+                            onClick={toggleMute}
+                            aria-label={isMuted ? 'Unmute sound' : 'Mute sound'}
+                            className="btn-icon"
+                            title={isMuted ? 'Unmute sound' : 'Mute sound'}
+                        >
+                            {isMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
                         </button>
-                        <button onClick={copyRoomLink} className="btn-secondary px-3 py-1.5 flex items-center gap-2" title="Copy join link">
-                            <span className="font-mono hidden md:inline">{roomId?.slice(0, 6)}...</span>
-                            <span className="font-mono md:hidden">CODE</span>
+                        <button onClick={copyRoomLink} className="btn-secondary px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 text-xs sm:text-sm" title="Copy join link">
+                            <Copy className="w-3.5 h-3.5" />
+                            <span className="font-mono">{roomId?.slice(0, 6)}</span>
                         </button>
                         <button onClick={leaveGame} className="btn-icon text-red-500" title="Leave Game">
                             <LogOut size={20} />
@@ -385,10 +486,10 @@ const GameRoom = () => {
             </header>
 
             {/* MAIN CONTENT AREA */}
-            <div className="flex-1 flex overflow-hidden relative">
+            <div className="flex-1 flex overflow-hidden relative min-h-0">
 
-                {/* LEFT SIDEBAR - PLAYERS (Desktop: Always Visible, Mobile: Tab) */}
-                <div className={`${mobileTab === 'PLAYERS' ? 'absolute inset-4 bottom-20 z-40 bg-white rounded-2xl p-4 overflow-auto' : 'hidden'} md:block md:relative md:w-64 md:border-r-[3px] md:border-black md:p-4 z-10`}>
+                {/* LEFT SIDEBAR - PLAYERS (Desktop >=1024px: Always Visible, Mobile/Tablet: Tab) */}
+                <div className={`${mobileTab === 'PLAYERS' ? 'absolute inset-3 z-40 bg-white rounded-2xl overflow-auto' : 'hidden'} lg:block lg:relative lg:w-60 xl:w-64 lg:border-r-[3px] lg:border-black lg:p-3 z-10 shrink-0`}>
                     <PlayerList
                         players={gameState.players}
                         currentDrawerId={gameState.currentDrawerId}
@@ -397,76 +498,201 @@ const GameRoom = () => {
                 </div>
 
                 {/* CENTER - GAME AREA (Visible if Tab=GAME or Desktop) */}
-                    <div className={`flex-1 relative bg-gray-50 flex flex-col ${mobileTab !== 'GAME' ? 'hidden md:flex' : 'flex'}`}>
+                <div className={`flex-1 min-w-0 relative bg-[#FFFDF5] flex flex-col overflow-hidden ${mobileTab !== 'GAME' ? 'hidden lg:flex' : 'flex'}`}>
 
-                    {/* ANIMATED TRANSITION CONTAINER */}
-                    {/* Removed AnimatePresence to fix crash */}
                     {/* LOBBY VIEW */}
                     {
                         gameState.currentState === 'LOBBY' && (
                             <div
                                 key="lobby"
-                                className="flex-1 flex flex-col items-center justify-center p-4 md:p-8 space-y-4 md:space-y-8 overflow-y-auto"
+                                className="flex-1 flex flex-col items-center p-3 sm:p-6 overflow-y-auto"
                             >
-                                <div className="w-full max-w-2xl bg-white border-[3px] border-black rounded-3xl p-4 md:p-8 shadow-[4px_4px_0px_#000] md:shadow-[8px_8px_0px_#000] text-center space-y-4 md:space-y-6">
-                                    <h2 className="text-2xl md:text-4xl font-black uppercase tracking-tighter text-black">Waiting for Players...</h2>
-                                    <div className="flex justify-center flex-wrap gap-4">
+                                <div className="my-auto w-full max-w-lg bg-white border-[3px] border-black rounded-3xl p-4 sm:p-6 shadow-[4px_4px_0px_#000] sm:shadow-[6px_6px_0px_#000] text-center space-y-4">
+                                    <h2 className="text-xl sm:text-3xl font-black uppercase tracking-tight text-black">Waiting for Players...</h2>
+                                    <div className="flex justify-center flex-wrap gap-3">
                                         {gameState.players.map(p => {
                                             const avatar = getAvatarById(p.avatarId);
                                             return (
-                                                <div key={p.id} className="animate-bounce-slow flex flex-col items-center">
-                                                    <div className="w-12 h-12 md:w-16 md:h-16 rounded-2xl bg-white border-[3px] border-black flex items-center justify-center relative overflow-hidden shadow-[4px_4px_0px_#000]">
+                                                <div key={p.id} className="flex flex-col items-center">
+                                                    <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white border-[3px] border-black flex items-center justify-center relative overflow-hidden shadow-[3px_3px_0px_#000]">
                                                         <div className="absolute inset-0 opacity-20" style={{ backgroundColor: avatar.color }} />
-                                                        <div className="w-8 h-8 md:w-12 md:h-12 z-10">{avatar.component}</div>
+                                                        <div className="w-10 h-10 sm:w-12 sm:h-12 z-10">{avatar.component}</div>
                                                     </div>
-                                                    <span className="mt-2 text-[10px] md:text-xs font-black uppercase bg-black text-white px-2 py-0.5 rounded-full">{p.name || 'Anonymous'}</span>
+                                                    <span className="mt-1.5 text-[10px] sm:text-xs font-black uppercase bg-black text-white px-2 py-0.5 rounded-full max-w-[90px] truncate">{p.name || 'Anonymous'}</span>
                                                 </div>
                                             );
                                         })}
                                     </div>
 
-                                    <div className="py-2 w-full flex justify-center scale-90 md:scale-100 origin-center">
+                                    <div className="w-full flex justify-center max-w-sm mx-auto">
                                         <AvatarSelector
                                             currentAvatarId={gameState.players.find(p => p.id === peerId)?.avatarId || avatarId}
-                                            onSelect={(newId) => isHost ? hostLogic.updateAvatar(newId) : clientLogic.changeAvatar(newId)}
+                                            onSelect={handleAvatarChange}
                                         />
                                     </div>
 
-                                    <div className="py-4 border-t-2 border-dashed border-gray-300 w-full flex flex-col items-center gap-2">
-                                        <span className="text-xs md:text-sm font-black uppercase tracking-wider text-gray-500">Invite Friends</span>
+                                    <div className="pt-3 border-t-2 border-dashed border-gray-200 w-full flex flex-col items-center gap-2">
+                                        <span className="text-[11px] font-black uppercase tracking-wider text-gray-500">Invite Friends</span>
                                         <button
                                             onClick={copyRoomLink}
-                                            className="btn-primary w-full md:w-auto flex items-center justify-center gap-2 px-6 py-3 text-lg"
+                                            className="btn-primary w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 text-sm sm:text-base"
                                         >
-                                            <div className="flex items-center gap-2">
-                                                <span>{hasCopied ? 'COPIED!' : 'COPY JOIN LINK'}</span>
-                                                {!hasCopied && <Copy className="w-5 h-5" />}
-                                            </div>
+                                            <span>{hasCopied ? 'COPIED!' : 'COPY JOIN LINK'}</span>
+                                            {!hasCopied && <Copy className="w-4 h-4" />}
                                         </button>
                                     </div>
 
-                                    {isHost && (
-                                        <div className="space-y-4">
-                                            <div className="flex flex-col md:flex-row justify-center gap-4 w-full">
-                                                <button
-                                                    onClick={() => hostLogic.startGame('CLASSIC')}
-                                                    disabled={gameState.players.length < 2}
-                                                    className="btn-bubble bg-green-400 text-black border-[3px] border-black rounded-xl font-black text-xl shadow-[4px_4px_0px_#000] transition-all px-6 py-4 w-full md:w-auto"
-                                                >
-                                                    CLASSIC MODE
-                                                </button>
-                                                <button
-                                                    onClick={() => hostLogic.startGame('FAKE_ARTIST')}
-                                                    disabled={gameState.players.length < 3}
-                                                    className="btn-bubble bg-red-400 text-black border-[3px] border-black rounded-xl font-black text-xl shadow-[4px_4px_0px_#000] transition-all px-6 py-4 w-full md:w-auto"
-                                                >
-                                                    FAKE ARTIST
-                                                </button>
+                                    {isHost ? (
+                                        <div className="pt-3 border-t-2 border-dashed border-gray-200 w-full space-y-3 text-left">
+                                            {/* Host-only Mode Selector */}
+                                            <div className="space-y-1.5">
+                                                <span className="block text-[11px] font-black uppercase tracking-wider text-gray-500 text-center">
+                                                    Game Mode (Host Only)
+                                                </span>
+                                                <div className="grid grid-cols-2 gap-2.5">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => hostLogic.setGameMode('CLASSIC')}
+                                                        aria-pressed={gameState.gameMode === 'CLASSIC'}
+                                                        className={`p-2.5 rounded-xl border-[3px] border-black font-black text-center transition-all ${
+                                                            gameState.gameMode === 'CLASSIC'
+                                                                ? 'bg-green-300 shadow-[3px_3px_0px_#000] -translate-y-0.5'
+                                                                : 'bg-white text-gray-600 hover:bg-gray-50'
+                                                        }`}
+                                                    >
+                                                        <div className="text-sm">CLASSIC</div>
+                                                        <div className="text-[10px] font-bold opacity-75">Draw &amp; Guess (2+)</div>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => hostLogic.setGameMode('FAKE_ARTIST')}
+                                                        aria-pressed={gameState.gameMode === 'FAKE_ARTIST'}
+                                                        className={`p-2.5 rounded-xl border-[3px] border-black font-black text-center transition-all ${
+                                                            gameState.gameMode === 'FAKE_ARTIST'
+                                                                ? 'bg-red-300 shadow-[3px_3px_0px_#000] -translate-y-0.5'
+                                                                : 'bg-white text-gray-600 hover:bg-gray-50'
+                                                        }`}
+                                                    >
+                                                        <div className="text-sm">FAKE ARTIST</div>
+                                                        <div className="text-[10px] font-bold opacity-75">Catch Spy (3+)</div>
+                                                    </button>
+                                                </div>
                                             </div>
+
+                                            {/* Host-only Rounds, Draw Time & Difficulty Controls */}
+                                            <div className="space-y-2.5 bg-slate-50 border-2 border-black rounded-2xl p-2.5">
+                                                <div className="grid grid-cols-2 gap-2.5">
+                                                    <div className="flex flex-col items-center gap-1">
+                                                        <span className="text-[10px] font-black uppercase text-gray-500">Rounds</span>
+                                                        <div className="flex items-center gap-2">
+                                                            <button
+                                                                type="button"
+                                                                aria-label="Decrease rounds"
+                                                                onClick={() => hostLogic.updateSettings({ rounds: gameState.settings.rounds - 1 })}
+                                                                className="w-7 h-7 rounded-lg border-2 border-black bg-white font-black hover:bg-yellow-100"
+                                                            >
+                                                                -
+                                                            </button>
+                                                            <span className="font-mono font-black text-sm w-6 text-center">{gameState.settings.rounds}</span>
+                                                            <button
+                                                                type="button"
+                                                                aria-label="Increase rounds"
+                                                                onClick={() => hostLogic.updateSettings({ rounds: gameState.settings.rounds + 1 })}
+                                                                className="w-7 h-7 rounded-lg border-2 border-black bg-white font-black hover:bg-yellow-100"
+                                                            >
+                                                                +
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex flex-col items-center gap-1">
+                                                        <span className="text-[10px] font-black uppercase text-gray-500">Draw Time</span>
+                                                        <div className="flex items-center gap-2">
+                                                            <button
+                                                                type="button"
+                                                                aria-label="Decrease draw time"
+                                                                onClick={() => hostLogic.updateSettings({ drawTime: gameState.settings.drawTime - 15 })}
+                                                                className="w-7 h-7 rounded-lg border-2 border-black bg-white font-black hover:bg-yellow-100"
+                                                            >
+                                                                -
+                                                            </button>
+                                                            <span className="font-mono font-black text-sm w-9 text-center">{gameState.settings.drawTime}s</span>
+                                                            <button
+                                                                type="button"
+                                                                aria-label="Increase draw time"
+                                                                onClick={() => hostLogic.updateSettings({ drawTime: gameState.settings.drawTime + 15 })}
+                                                                className="w-7 h-7 rounded-lg border-2 border-black bg-white font-black hover:bg-yellow-100"
+                                                            >
+                                                                +
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-200">
+                                                    <span className="text-[10px] font-black uppercase text-gray-500 pl-1">Difficulty</span>
+                                                    <div className="grid grid-cols-4 gap-1 flex-1 max-w-[240px]">
+                                                        {(['mix', 'easy', 'medium', 'hard'] as const).map(diff => (
+                                                            <button
+                                                                key={diff}
+                                                                type="button"
+                                                                onClick={() => hostLogic.updateSettings({ difficulty: diff })}
+                                                                className={`py-1 rounded-lg text-[10px] font-black uppercase border-2 transition-all ${
+                                                                    (gameState.settings.difficulty || 'mix') === diff
+                                                                        ? 'bg-[#FFEB3B] border-black text-black'
+                                                                        : 'bg-white border-gray-300 text-gray-600 hover:border-black'
+                                                                }`}
+                                                            >
+                                                                {diff}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            {/* Start Game CTA */}
+                                            {(() => {
+                                                const minPlayers = gameState.gameMode === 'FAKE_ARTIST' ? 3 : 2;
+                                                const needed = Math.max(0, minPlayers - gameState.players.length);
+                                                return (
+                                                    <div className="space-y-2">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => hostLogic.startGame(gameState.gameMode)}
+                                                            disabled={needed > 0}
+                                                            className="w-full btn-bubble bg-[#FFEB3B] text-black border-[3px] border-black rounded-xl font-black text-base shadow-[4px_4px_0px_#000] transition-all px-4 py-3 disabled:opacity-50 disabled:cursor-not-allowed"
+                                                        >
+                                                            {needed > 0
+                                                                ? `START ${gameState.gameMode === 'FAKE_ARTIST' ? 'FAKE ARTIST' : 'CLASSIC'} (NEED ${needed} MORE)`
+                                                                : `START ${gameState.gameMode === 'FAKE_ARTIST' ? 'FAKE ARTIST' : 'CLASSIC'}`}
+                                                        </button>
+                                                        {gameState.players.length === 1 && gameState.gameMode === 'CLASSIC' && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => hostLogic.startGame('CLASSIC')}
+                                                                className="w-full py-2 text-xs font-black uppercase tracking-wider text-gray-600 hover:text-black underline"
+                                                            >
+                                                                Test Drawing Solo
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })()}
                                         </div>
-                                    )}
-                                    {!isHost && (
-                                        <p className="text-gray-500 font-bold animate-pulse">Host will start the game soon...</p>
+                                    ) : (
+                                        <div className="pt-3 border-t-2 border-dashed border-gray-200 w-full space-y-2">
+                                            <div className="inline-flex flex-wrap justify-center items-center gap-2 bg-slate-100 border-2 border-black rounded-xl px-3 py-1.5 text-xs font-black">
+                                                <span>{gameState.gameMode === 'FAKE_ARTIST' ? 'Fake Artist' : 'Classic'}</span>
+                                                <span>•</span>
+                                                <span>{gameState.settings.rounds} Rounds</span>
+                                                <span>•</span>
+                                                <span>{gameState.settings.drawTime}s</span>
+                                                <span>•</span>
+                                                <span className="uppercase">{gameState.settings.difficulty || 'mix'}</span>
+                                            </div>
+                                            <p className="text-xs text-gray-500 font-bold animate-pulse">
+                                                Host controls room settings and will start soon...
+                                            </p>
+                                        </div>
                                     )}
                                 </div>
                             </div>
@@ -479,14 +705,16 @@ const GameRoom = () => {
                         gameState.currentState === 'WORD_SELECTION' && (
                             <div
                                 key="word-selection"
-                                className="flex-1 flex items-center justify-center p-4 md:p-8 absolute inset-0 z-20 bg-black/50 backdrop-blur-sm"
+                                className="flex-1 flex flex-col items-center p-4 md:p-8 absolute inset-0 z-20 bg-black/50 backdrop-blur-sm overflow-y-auto"
                             >
-                                <WordSelectionPanel
-                                    words={gameState.wordChoices || gameState.prompt?.split(',') || ['Apple', 'Banana', 'Car', 'Dog']}
-                                    onSelect={(word) => isHost ? hostLogic.selectWord(word) : clientLogic.selectWord(word)}
-                                    isDrawer={peerId === gameState.currentDrawerId}
-                                    drawerName={gameState.players.find(p => p.id === gameState.currentDrawerId)?.name}
-                                />
+                                <div className="my-auto w-full flex justify-center">
+                                    <WordSelectionPanel
+                                        words={gameState.wordChoices || gameState.prompt?.split(',') || ['Apple', 'Banana', 'Car', 'Dog']}
+                                        onSelect={(word) => isHost ? hostLogic.selectWord(word) : clientLogic.selectWord(word)}
+                                        isDrawer={peerId === gameState.currentDrawerId}
+                                        drawerName={gameState.players.find(p => p.id === gameState.currentDrawerId)?.name}
+                                    />
+                                </div>
                             </div>
                         )
                     }
@@ -496,64 +724,150 @@ const GameRoom = () => {
                         (gameState.currentState === 'DRAWING' || gameState.currentState === 'GUESSING') && (
                             <div
                                 key="drawing"
-                                className="flex-1 flex flex-col relative h-full"
+                                className="flex-1 flex flex-col relative h-full min-h-0"
                             >
                                 {/* Game Status / Hints - Moved OUTSIDE canvas to prevent overlap */}
-                                <div className="px-4 pt-2 pb-1 flex justify-center min-h-[50px]">
+                                <div className="px-3 sm:px-4 pt-2 pb-1 flex justify-center gap-2 sm:gap-3 flex-wrap min-h-[48px]">
                                     {gameState.currentState === 'DRAWING' && (
-                                        <div className={`${peerId === gameState.fakeArtistId ? 'bg-red-100 border-red-400' : 'bg-yellow-100 border-yellow-400'} border-[3px] px-6 py-2 rounded-full shadow-[4px_4px_0px_rgba(0,0,0,0.1)] flex flex-col items-center min-w-[200px] animate-in slide-in-from-top-4`}>
+                                        <div className={`${peerId === gameState.fakeArtistId ? 'bg-red-100 border-red-400' : 'bg-yellow-100 border-yellow-400'} border-[3px] px-4 sm:px-6 py-1.5 sm:py-2 rounded-full shadow-[3px_3px_0px_rgba(0,0,0,0.1)] flex flex-col items-center min-w-[160px] animate-in slide-in-from-top-4`}>
                                             <span className={`text-[10px] font-bold ${peerId === gameState.fakeArtistId ? 'text-red-800' : 'text-yellow-800'} uppercase tracking-widest leading-none mb-1`}>
-                                                {peerId === gameState.currentDrawerId ? 'Your Turn to Draw' : 
-                                                 peerId === gameState.fakeArtistId ? 'You are the Fake Artist!' : 'Drawing'}
+                                                {peerId === gameState.fakeArtistId
+                                                    ? 'You are the Fake Artist!'
+                                                    : peerId === gameState.currentDrawerId
+                                                    ? 'Your Turn to Draw'
+                                                    : gameState.gameMode === 'FAKE_ARTIST'
+                                                    ? 'Secret Word'
+                                                    : 'Drawing'}
                                             </span>
-                                            <span className="text-xl font-black text-black uppercase tracking-wider leading-none">
-                                                {peerId === gameState.currentDrawerId ? (gameState.wordToGuess || gameState.prompt) : '???'}
+                                            <span className="text-lg sm:text-xl font-black text-black uppercase tracking-wider leading-none">
+                                                {gameState.gameMode === 'FAKE_ARTIST'
+                                                    ? (peerId === gameState.fakeArtistId ? '???' : (gameState.wordToGuess || gameState.prompt))
+                                                    : (peerId === gameState.currentDrawerId ? (gameState.wordToGuess || gameState.prompt) : '???')}
                                             </span>
                                         </div>
                                     )}
-                                    {gameState.currentState === 'DRAWING' && peerId !== gameState.currentDrawerId && gameState.hint && (
-                                        <div className="bg-white border-[3px] border-black px-6 py-2 rounded-xl shadow-[4px_4px_0px_#000] animate-in slide-in-from-top-4">
-                                            <span className="text-2xl font-black font-mono tracking-[0.5em] text-black">
-                                                {gameState.hint}
-                                            </span>
-                                        </div>
-                                    )}
+                                    {(() => {
+                                        const hintMeta =
+                                            gameState.currentState === 'DRAWING' &&
+                                            gameState.gameMode === 'CLASSIC' &&
+                                            peerId !== gameState.currentDrawerId
+                                                ? getHintMeta(gameState.hint)
+                                                : null;
+                                        if (!hintMeta) return null;
+                                        return (
+                                            <div className="bg-white border-[3px] border-black px-4 sm:px-5 py-1.5 sm:py-2 rounded-xl shadow-[3px_3px_0px_#000] animate-in slide-in-from-top-4 flex items-center gap-2.5">
+                                                <div className="flex items-center gap-3 flex-wrap justify-center">
+                                                    {hintMeta.words.map((segment, idx) => (
+                                                        <span
+                                                            key={idx}
+                                                            className="text-lg sm:text-2xl font-black font-mono tracking-[0.25em] sm:tracking-[0.35em] text-black"
+                                                        >
+                                                            {segment}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                                <span
+                                                    title={`${hintMeta.totalLetters} letters`}
+                                                    aria-label={`${hintMeta.countLabel} letters`}
+                                                    className="bg-[#FFEB3B] border-2 border-black rounded-lg px-2 py-0.5 text-xs sm:text-sm font-black font-mono text-black leading-none shrink-0"
+                                                >
+                                                    {hintMeta.countLabel}
+                                                </span>
+                                            </div>
+                                        );
+                                    })()}
                                 </div>
 
-                                <div className="flex-1 mx-2 md:mx-4 mb-2 bg-white border-[3px] border-black rounded-2xl shadow-[4px_4px_0px_rgba(0,0,0,0.1)] overflow-hidden relative cursor-crosshair touch-none">
+                                <div className="flex-1 min-h-0 mx-2 sm:mx-4 mb-2 bg-white border-[3px] border-black rounded-2xl shadow-[4px_4px_0px_rgba(0,0,0,0.1)] overflow-hidden relative cursor-crosshair touch-none">
                                     <GameCanvas
                                         ref={canvasRef}
                                         onStroke={isHost ? hostLogic.sendStroke : clientLogic.sendStroke}
                                         onStrokeBatch={isHost ? hostLogic.sendStrokeBatch : clientLogic.sendStrokeBatch}
                                         color={drawingColor}
                                         brushSize={brushSize}
-                                        isEraser={isEraser}
-                                        isFillMode={isFillMode}
+                                        tool={drawingTool}
+                                        onPickColor={(hex) => {
+                                            setDrawingColor(hex);
+                                            setDrawingTool('brush');
+                                        }}
                                         onStrokeStart={() => isHost ? hostLogic.broadcastStrokeStart() : clientLogic.sendStrokeStart()}
-                                        isAdmin={peerId !== gameState.currentDrawerId}
+                                        isAdmin={peerId !== gameState.currentDrawerId || gameState.currentState !== 'DRAWING'}
                                     />
                                 </div>
 
-                                {/* Toolbar - Only for drawer */}
-                                {peerId === gameState.currentDrawerId && (
-                                    <div className="pb-2 md:pb-4 px-2 md:px-4 flex justify-center">
+                                {/* Fake Artist Voting Overlay */}
+                                {gameState.currentState === 'GUESSING' && gameState.gameMode === 'FAKE_ARTIST' && (
+                                    <div className="absolute inset-0 z-20 bg-black/50 backdrop-blur-sm flex flex-col items-center p-4 overflow-y-auto">
+                                        <div className="my-auto w-full flex justify-center">
+                                            <VotingPanel
+                                                players={gameState.players}
+                                                myId={peerId}
+                                                timer={gameState.timer}
+                                                hasVoted={Boolean(gameState.players.find(p => p.id === peerId)?.hasVoted)}
+                                                onVote={(targetId) => isHost ? hostLogic.submitVote(targetId) : clientLogic.submitVote(targetId)}
+                                            />
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Toolbar - Only for active drawer */}
+                                {gameState.currentState === 'DRAWING' && peerId === gameState.currentDrawerId && (
+                                    <div className="pb-2 sm:pb-4 px-2 sm:px-4 flex justify-center shrink-0">
                                         <DrawingToolbar
                                             color={drawingColor}
                                             setColor={setDrawingColor}
                                             brushSize={brushSize}
                                             setBrushSize={setBrushSize}
-                                            isEraser={isEraser}
-                                            setIsEraser={setIsEraser}
-                                            isFillMode={isFillMode}
-                                            setIsFillMode={setIsFillMode}
-                                            onClear={() => canvasRef.current?.clear()}
-                                            onUndo={() => {
-                                                canvasRef.current?.undo();
-                                                if (isHost) hostLogic.broadcastUndo();
-                                                else clientLogic.sendUndo();
-                                            }}
+                                            tool={drawingTool}
+                                            setTool={setDrawingTool}
+                                            onClear={handleClear}
+                                            onUndo={handleUndo}
+                                            onRedo={handleRedo}
                                         />
                                     </div>
+                                )}
+
+                                {/* Mobile Quick Guess Bar - Lets phone guessers type while watching the canvas */}
+                                {gameState.currentState === 'DRAWING' && peerId !== gameState.currentDrawerId && (
+                                    <form
+                                        onSubmit={(e) => {
+                                            e.preventDefault();
+                                            if (!quickGuess.trim()) return;
+                                            handleSendMessage(quickGuess.trim());
+                                            setQuickGuess('');
+                                        }}
+                                        className="lg:hidden px-2 pb-2 flex items-center gap-2 shrink-0"
+                                    >
+                                        <div className="relative flex-1 flex items-center">
+                                            <input
+                                                type="text"
+                                                value={quickGuess}
+                                                onChange={(e) => setQuickGuess(e.target.value)}
+                                                placeholder="Type your guess..."
+                                                className={`w-full bg-white border-[3px] border-black rounded-xl py-2.5 pl-3.5 ${
+                                                    gameState.gameMode === 'CLASSIC' && gameState.hint ? 'pr-14' : 'pr-3.5'
+                                                } text-sm font-bold text-black placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-yellow-300`}
+                                            />
+                                            {gameState.gameMode === 'CLASSIC' && gameState.hint && (
+                                                <span
+                                                    className={`absolute right-2.5 px-1.5 py-0.5 rounded-md border font-mono font-black text-[11px] pointer-events-none ${
+                                                        quickGuess.trim().length === gameState.hint.length
+                                                            ? 'bg-emerald-100 border-emerald-500 text-emerald-800'
+                                                            : 'bg-slate-100 border-gray-300 text-gray-600'
+                                                    }`}
+                                                >
+                                                    {quickGuess.trim().length}/{gameState.hint.length}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <button
+                                            type="submit"
+                                            aria-label="Send guess"
+                                            className="btn-primary px-4 py-2.5 flex items-center justify-center shrink-0"
+                                        >
+                                            <Send className="w-4 h-4 text-black" />
+                                        </button>
+                                    </form>
                                 )}
                             </div>
                         )
@@ -564,26 +878,45 @@ const GameRoom = () => {
                         gameState.currentState === 'TURN_RESULTS' && (
                             <div
                                 key="turn-results"
-                                className="flex-1 bg-black/80 backdrop-blur-md absolute inset-0 z-30 flex flex-col items-center justify-center p-4 md:p-8 space-y-4 md:space-y-8 animate-in fade-in zoom-in duration-300"
+                                className="flex-1 bg-black/80 backdrop-blur-md absolute inset-0 z-30 flex flex-col items-center p-4 md:p-8 overflow-y-auto animate-in fade-in zoom-in duration-300"
                             >
-                                <div className="bg-white border-[4px] border-black rounded-3xl p-4 md:p-8 shadow-[8px_8px_0px_#FFF] text-center max-w-2xl w-full">
+                                <div className="my-auto bg-white border-[4px] border-black rounded-3xl p-4 md:p-8 shadow-[8px_8px_0px_#FFF] text-center max-w-2xl w-full">
                                     <h2 className="text-lg md:text-2xl font-black uppercase tracking-widest text-gray-500 mb-2">The word was</h2>
-                                    <h1 className="text-4xl md:text-6xl font-black text-purple-600 uppercase tracking-tighter mb-4 md:mb-8">
+                                    <h1 className="text-4xl md:text-6xl font-black text-purple-600 uppercase tracking-tighter mb-2 md:mb-4">
                                         {gameState.prompt || "???"}
                                     </h1>
+                                    {gameState.roundSummary && (
+                                        <p className="text-sm md:text-base font-black text-red-600 bg-red-50 border-2 border-red-300 rounded-xl px-4 py-2 mb-4 inline-block">
+                                            {gameState.roundSummary}
+                                        </p>
+                                    )}
 
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2 md:gap-4 mb-4 md:mb-8 max-h-[40vh] overflow-y-auto">
-                                        {gameState.players.sort((a, b) => b.score - a.score).slice(0, 4).map((p, i) => (
-                                            <div key={p.id} className="flex items-center justify-between bg-gray-50 p-3 md:p-4 rounded-xl border-2 border-dashed border-gray-300 text-black">
-                                                <div className="flex items-center gap-3">
-                                                    <div className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-white ${i === 0 ? 'bg-yellow-400' : 'bg-gray-400'}`}>
-                                                        {i + 1}
+                                        {[...gameState.players].sort((a, b) => b.score - a.score).slice(0, 6).map((p, i) => {
+                                            const playerAvatar = getAvatarById(p.avatarId);
+                                            const isFake = gameState.gameMode === 'FAKE_ARTIST' && p.id === gameState.fakeArtistId;
+                                            return (
+                                                <div key={p.id} className="flex items-center justify-between bg-gray-50 p-3 rounded-xl border-2 border-black text-black shadow-[2px_2px_0px_#000]">
+                                                    <div className="flex items-center gap-2.5 min-w-0">
+                                                        <div className={`w-7 h-7 rounded-full border-2 border-black flex items-center justify-center font-black text-xs shrink-0 ${i === 0 ? 'bg-[#FFEB3B] text-black' : 'bg-white text-gray-600'}`}>
+                                                            {i + 1}
+                                                        </div>
+                                                        <div className="w-8 h-8 rounded-lg bg-white border-2 border-black flex items-center justify-center relative overflow-hidden shrink-0">
+                                                            <div className="w-7 h-7">{playerAvatar.component}</div>
+                                                        </div>
+                                                        <span className="font-black text-sm truncate">
+                                                            {p.name}
+                                                        </span>
+                                                        {isFake && (
+                                                            <span className="text-[10px] font-black uppercase bg-red-100 text-red-700 border border-red-400 px-1.5 py-0.5 rounded shrink-0">
+                                                                Fake
+                                                            </span>
+                                                        )}
                                                     </div>
-                                                    <span className="font-bold">{p.name}</span>
+                                                    <span className="font-mono font-black text-lg shrink-0">{p.score}</span>
                                                 </div>
-                                                <span className="font-mono font-bold text-xl">{p.score}</span>
-                                            </div>
-                                        ))}
+                                            );
+                                        })}
                                     </div>
 
                                     <div className="flex flex-col items-center gap-2">
@@ -604,34 +937,44 @@ const GameRoom = () => {
                             >
                                 <ResultsView
                                     players={gameState.players}
-                                    onPlayAgain={hostLogic.startGame}
+                                    onPlayAgain={() => hostLogic.startGame(gameState.gameMode)}
                                     isHost={isHost}
+                                    gameMode={gameState.gameMode}
                                 />
                             </div>
                         )
                     }
                 </div>
 
-                {/* RIGHT SIDEBAR - CHAT (Desktop: Always Visible, Mobile: Tab) */}
-                <div className={`${mobileTab === 'CHAT' ? 'absolute inset-4 bottom-20 z-40 flex bg-white rounded-2xl p-4 overflow-auto' : 'hidden'} md:flex md:relative md:w-80 md:border-l-[3px] md:border-black flex-col z-10 shrink-0 bg-white md:bg-transparent`}>
+                {/* RIGHT SIDEBAR - CHAT (Desktop >=1024px: Always Visible, Mobile/Tablet: Tab) */}
+                <div className={`${mobileTab === 'CHAT' ? 'absolute inset-3 z-40 flex bg-white rounded-2xl border-[3px] border-black overflow-hidden' : 'hidden'} lg:flex lg:relative lg:w-72 xl:w-80 lg:border-l-[3px] lg:border-black flex-col z-10 shrink-0 bg-white`}>
                     <ChatPanel
                         messages={gameState.chatMessages}
                         onSendMessage={handleSendMessage}
                         myPlayerId={peerId}
                         drawerId={gameState.currentDrawerId}
+                        hint={
+                            gameState.currentState === 'DRAWING' &&
+                            gameState.gameMode === 'CLASSIC' &&
+                            peerId !== gameState.currentDrawerId
+                                ? gameState.hint
+                                : undefined
+                        }
                     />
                 </div>
             </div>
 
-            {/* MOBILE TABS (Visible on Mobile Only) */}
+            {/* MOBILE/TABLET TABS */}
             <MobileTabs
                 activeTab={mobileTab}
                 onTabChange={setMobileTab}
                 unreadCount={unreadChatCount}
             />
 
-            {/* Onboarding tooltip (dismissible) */}
-            <OnboardingTooltip />
+            {/* Onboarding tooltip only while actively drawing */}
+            {gameState.currentState === 'DRAWING' && peerId === gameState.currentDrawerId && (
+                <OnboardingTooltip />
+            )}
         </div>
     );
 };

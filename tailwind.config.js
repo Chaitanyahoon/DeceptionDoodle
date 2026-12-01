@@ -7,17 +7,20 @@ export default {
     theme: {
         extend: {
             colors: {
-                background: "#09090b", // Zinc-950 (Deep Space)
-                surface: "#18181b", // Zinc-900
-                primary: "#8b5cf6", // Violet-500
-                secondary: "#d946ef", // Fuchsia-500
-                accent: "#06b6d4", // Cyan-500
-                success: "#22c55e", // Green-500
-                error: "#ef4444", // Red-500
+                background: "#1E88E5",
+                surface: "#FFFFFF",
+                primary: "#FFEB3B",
+                secondary: "#60A5FA",
+                accent: "#F472B6",
+                success: "#22c55e",
+                error: "#ef4444",
             },
             fontFamily: {
-                sans: ['Inter', 'system-ui', 'sans-serif'],
-                display: ['Outfit', 'sans-serif'], // For headers if we add it
+                sans: ['Fredoka', 'Inter', 'system-ui', 'sans-serif'],
+                display: ['Fredoka', 'Outfit', 'sans-serif'],
+            },
+            gridTemplateColumns: {
+                '16': 'repeat(16, minmax(0, 1fr))',
             },
             animation: {
                 'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',

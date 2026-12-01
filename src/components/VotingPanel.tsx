@@ -1,88 +1,80 @@
 import React from 'react';
-import { motion } from 'framer-motion';
-import type { Player, DrawingSubmission } from '../network/types';
-import { AlertCircle } from 'lucide-react';
+import type { Player } from '../network/types';
+import { getAvatarById } from '../data/avatars';
+import { CheckCircle, Vote } from 'lucide-react';
+import { soundManager } from '../utils/SoundManager';
 
 interface VotingPanelProps {
-    drawings: DrawingSubmission[];
     players: Player[];
     myId: string;
-    category: string;
+    timer: number;
     onVote: (playerId: string) => void;
     hasVoted: boolean;
 }
 
 const VotingPanel: React.FC<VotingPanelProps> = ({
-    drawings,
+    players,
     myId,
-    category,
+    timer,
     onVote,
     hasVoted
 }) => {
+    const connectedPlayers = players.filter(p => p.isConnected !== false);
+    const votedCount = connectedPlayers.filter(p => p.hasVoted).length;
+
     return (
-        <div className="space-y-8 w-full max-w-6xl mx-auto">
-            <div className="text-center space-y-4">
-                <motion.h2
-                    initial={{ opacity: 0, y: -20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="text-4xl md:text-5xl font-black text-white"
-                >
-                    Who drew the <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">{category}</span>?
-                </motion.h2>
-                <p className="text-gray-400 text-lg">
+        <div className="card-cartoon max-w-2xl w-full p-6 md:p-8 text-center space-y-6">
+            <div className="space-y-2">
+                <div className="inline-flex items-center gap-2 bg-red-100 border-2 border-black px-4 py-1 rounded-full text-xs font-black uppercase tracking-wider text-red-700">
+                    <Vote className="w-4 h-4" />
+                    Voting Phase • {timer}s
+                </div>
+                <h2 className="text-3xl md:text-4xl font-black text-black">
+                    Who is the Fake Artist?
+                </h2>
+                <p className="text-sm md:text-base text-gray-600 font-bold">
                     {hasVoted
-                        ? "Vote submitted! Waiting for others..."
-                        : "Select the drawing that best matches the real prompt."}
+                        ? `Vote locked in! Waiting for others (${votedCount}/${connectedPlayers.length})`
+                        : `Pick the player who didn't know the secret word (${votedCount}/${connectedPlayers.length} voted)`}
                 </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                {drawings.map((drawing, index) => {
-                    const isMyDrawing = drawing.playerId === myId;
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                {connectedPlayers.map((player) => {
+                    const isMe = player.id === myId;
+                    const disabled = isMe || hasVoted;
+                    const avatar = getAvatarById(player.avatarId);
 
                     return (
-                        <motion.div
-                            key={drawing.playerId}
-                            initial={{ opacity: 0, scale: 0.9 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            transition={{ delay: index * 0.1 }}
-                            whileHover={!hasVoted && !isMyDrawing ? { scale: 1.03, y: -5 } : {}}
-                            className={`
-                relative group rounded-2xl overflow-hidden bg-white/5 backdrop-blur-sm border border-white/5 shadow-2xl transition-all duration-300
-                ${isMyDrawing ? 'ring-2 ring-yellow-500/50' : ''}
-                ${!hasVoted && !isMyDrawing ? 'cursor-pointer hover:border-primary/50 hover:shadow-primary/20' : 'cursor-default opacity-80'}
-              `}
+                        <button
+                            key={player.id}
+                            type="button"
+                            disabled={disabled}
                             onClick={() => {
-                                if (!isMyDrawing && !hasVoted) {
-                                    onVote(drawing.playerId);
-                                }
+                                soundManager.playPop();
+                                onVote(player.id);
                             }}
+                            className={`p-4 rounded-2xl border-[3px] border-black flex flex-col items-center gap-2 transition-all ${
+                                isMe
+                                    ? 'bg-gray-100 opacity-70 cursor-not-allowed'
+                                    : hasVoted
+                                    ? 'bg-white opacity-80 cursor-default'
+                                    : 'bg-white hover:bg-yellow-100 hover:-translate-y-1 shadow-[4px_4px_0px_#000] active:translate-y-0'
+                            }`}
                         >
-                            <div className="aspect-[4/3] bg-black/20 p-4 flex items-center justify-center relative overflow-hidden">
-                                <img
-                                    src={drawing.dataUrl}
-                                    alt="Drawing"
-                                    className="max-w-full max-h-full object-contain pointer-events-none"
-                                />
-
-                                {/* Overlay for hover/voted state */}
-                                {!hasVoted && !isMyDrawing && (
-                                    <div className="absolute inset-0 bg-primary/0 group-hover:bg-primary/20 transition-colors flex items-center justify-center">
-                                        <span className="opacity-0 group-hover:opacity-100 transform scale-50 group-hover:scale-100 transition-all bg-primary text-white font-bold px-6 py-2 rounded-full shadow-lg">
-                                            Vote This
-                                        </span>
-                                    </div>
-                                )}
+                            <div className="relative w-16 h-16 rounded-2xl border-2 border-black bg-white flex items-center justify-center overflow-hidden">
+                                <div className="absolute inset-0 opacity-20" style={{ backgroundColor: avatar.color }} />
+                                <div className="w-12 h-12 z-10">{avatar.component}</div>
                             </div>
-
-                            {/* Tag for user's own drawing */}
-                            {isMyDrawing && (
-                                <div className="absolute top-3 right-3 bg-yellow-500 text-black text-xs font-bold px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1">
-                                    <AlertCircle className="w-3 h-3" />
-                                    YOU
-                                </div>
+                            <span className="font-black text-sm text-black truncate max-w-full">
+                                {player.name} {isMe ? '(You)' : ''}
+                            </span>
+                            {player.hasVoted && (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase text-green-700 bg-green-100 px-2 py-0.5 rounded-full border border-green-400">
+                                    <CheckCircle className="w-3 h-3" /> Voted
+                                </span>
                             )}
-                        </motion.div>
+                        </button>
                     );
                 })}
             </div>

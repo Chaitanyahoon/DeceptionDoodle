@@ -1,79 +1,96 @@
 import React from 'react';
-// import { motion } from 'framer-motion';
-import type { Player } from '../network/types';
-import { Trophy, Crown } from 'lucide-react';
+import { Trophy, Crown, RotateCcw } from 'lucide-react';
+import type { GameMode, Player } from '../network/types';
+import { getAvatarById } from '../data/avatars';
 
 interface ResultsViewProps {
     players: Player[];
     onPlayAgain: () => void;
     isHost: boolean;
+    gameMode?: GameMode;
 }
 
-const ResultsView: React.FC<ResultsViewProps> = ({ players, onPlayAgain, isHost }) => {
-    // Sort players by score
+const ResultsView: React.FC<ResultsViewProps> = ({ players, onPlayAgain, isHost, gameMode = 'CLASSIC' }) => {
     const sortedPlayers = [...players].sort((a, b) => b.score - a.score);
     const winner = sortedPlayers[0];
+    const subtitle = gameMode === 'FAKE_ARTIST' ? 'Master Deceiver' : 'Doodle Champion';
 
     return (
-        <div className="w-full max-w-4xl mx-auto space-y-10 text-center py-10">
-            <div
-                className="space-y-4"
-            >
-                <div className="inline-block p-6 rounded-full bg-yellow-300 border-4 border-black shadow-[4px_4px_0px_#000] mb-4">
-                    <Crown className="w-16 h-16 text-black" />
+        <div className="w-full max-w-3xl mx-auto space-y-6 sm:space-y-8 text-center px-4 py-6 sm:py-10 animate-in fade-in zoom-in-95 duration-300">
+            <div className="space-y-3">
+                <div className="inline-flex p-4 sm:p-5 rounded-full bg-[#FFEB3B] border-[4px] border-black shadow-[4px_4px_0px_#000] mb-1">
+                    <Crown className="w-10 h-10 sm:w-12 sm:h-12 text-black" />
                 </div>
-                <h1 className="text-6xl font-black text-black drop-shadow-[4px_4px_0px_#FFF] stroke-black" style={{ WebkitTextStroke: "2px white" }}>
-                    {winner.name} Wins!
+                <h1
+                    className="text-3xl sm:text-5xl font-black text-black drop-shadow-[3px_3px_0px_#FFEB3B] break-words"
+                >
+                    {winner ? `${winner.name} Wins!` : 'Game Over!'}
                 </h1>
-                <p className="text-2xl text-yellow-500 font-black tracking-widest uppercase bg-white inline-block px-4 py-1 rounded-xl border-2 border-black transform rotate-2">
-                    Master Deceiver
+                <p className="text-sm sm:text-lg text-black font-black tracking-widest uppercase bg-[#FFEB3B] inline-block px-4 py-1 rounded-xl border-[3px] border-black shadow-[3px_3px_0px_#000] -rotate-1">
+                    {subtitle}
                 </p>
             </div>
 
-            <div className="grid gap-4 max-w-2xl mx-auto">
-                {sortedPlayers.map((player, index) => (
-                    <div
-                        key={player.id}
-                        className={`
-              flex items-center justify-between p-4 rounded-xl border-[3px] border-black shadow-[4px_4px_0px_#000]
-              ${index === 0 ? 'bg-yellow-300 transform scale-105 z-10' : 'bg-white'}
-            `}
-                    >
-                        <div className="flex items-center gap-4">
-                            <div className={`
-                w-10 h-10 rounded-full flex items-center justify-center font-black text-lg border-2 border-black
-                ${index === 0 ? 'bg-white text-black' : 'bg-gray-100 text-gray-500'}
-              `}>
-                                {index + 1}
+            <div className="grid gap-3 max-w-2xl mx-auto">
+                {sortedPlayers.map((player, index) => {
+                    const avatar = getAvatarById(player.avatarId);
+                    const isFirst = index === 0;
+                    return (
+                        <div
+                            key={player.id}
+                            className={`flex items-center justify-between p-3.5 sm:p-4 rounded-2xl border-[3px] border-black shadow-[4px_4px_0px_#000] ${
+                                isFirst ? 'bg-yellow-200 sm:scale-[1.02] z-10' : 'bg-white'
+                            }`}
+                        >
+                            <div className="flex items-center gap-3 min-w-0">
+                                <div
+                                    className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-base border-2 border-black shrink-0 ${
+                                        isFirst ? 'bg-[#FFEB3B] text-black' : 'bg-gray-100 text-gray-600'
+                                    }`}
+                                >
+                                    {index + 1}
+                                </div>
+                                <div className="w-11 h-11 rounded-xl bg-white border-2 border-black flex items-center justify-center relative overflow-hidden shrink-0">
+                                    <div className="absolute inset-0 opacity-20" style={{ backgroundColor: avatar.color }} />
+                                    <div className="w-9 h-9 z-10">{avatar.component}</div>
+                                </div>
+                                <div className="text-left min-w-0">
+                                    <h3 className="text-base sm:text-lg font-black text-black truncate">
+                                        {player.name}
+                                    </h3>
+                                    <p className="text-xs text-gray-600 font-mono font-bold">
+                                        {index === 0 ? '1st Place' : `#${index + 1} Finish`}
+                                    </p>
+                                </div>
                             </div>
-                            <div className="text-left">
-                                <h3 className="text-lg font-black text-black">{player.name}</h3>
-                                <p className="text-xs text-gray-500 font-mono font-bold">
-                                    Score: {player.score}
-                                </p>
-                            </div>
-                        </div>
 
-                        <div className="flex items-center gap-2">
-                            {index === 0 && <Trophy className="w-6 h-6 text-black fill-yellow-500" />}
-                            <span className="text-2xl font-black text-black">{player.score}</span>
+                            <div className="flex items-center gap-2 shrink-0">
+                                {isFirst && <Trophy className="w-5 h-5 text-black fill-[#FFEB3B]" />}
+                                <span className="text-xl sm:text-2xl font-black font-mono text-black">
+                                    {player.score}
+                                </span>
+                            </div>
                         </div>
-                    </div>
-                ))}
+                    );
+                })}
             </div>
 
-            {
-                isHost && (
-                    <div>
-                        <button
-                            onClick={onPlayAgain}
-                            className="px-10 py-4 btn-primary text-xl shadow-[6px_6px_0px_#000]"
-                        >
-                            Play Again
-                        </button>
-                    </div>
-                )
-            }
+            {isHost ? (
+                <div>
+                    <button
+                        type="button"
+                        onClick={onPlayAgain}
+                        className="px-8 py-3.5 btn-primary text-lg shadow-[5px_5px_0px_#000] inline-flex items-center gap-2 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-400"
+                    >
+                        <RotateCcw className="w-5 h-5" />
+                        Play Again
+                    </button>
+                </div>
+            ) : (
+                <p className="text-xs sm:text-sm font-bold text-gray-500 uppercase tracking-wide animate-pulse">
+                    Waiting for host to start the next match...
+                </p>
+            )}
         </div>
     );
 };

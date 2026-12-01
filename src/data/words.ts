@@ -1,72 +1,101 @@
+// Expanded, Difficulty-Tiered Word Bank for Deception Doodle (600+ words)
 
-// Massive Word Bank for Deception Doodle
-// Categories for variety, but primarily used for random selection.
+export type WordDifficulty = 'easy' | 'medium' | 'hard' | 'mix';
 
-const ANIMALS = [
-    'Cat', 'Dog', 'Rabbit', 'Elephant', 'Lion', 'Tiger', 'Bear', 'Fox', 'Wolf', 'Deer',
-    'Giraffe', 'Monkey', 'Snake', 'Shark', 'Whale', 'Dolphin', 'Penguin', 'Frog', 'Duck', 'Horse',
-    'Cow', 'Pig', 'Sheep', 'Chicken', 'Mouse', 'Rat', 'Bat', 'Owl', 'Eagle', 'Parrot',
-    'Butterfly', 'Spider', 'Ant', 'Bee', 'Crab', 'Octopus', 'Jellyfish', 'Starfish', 'Seahorse',
-    'Zebra', 'Panda', 'Koala', 'Kangaroo', 'Camel', 'Rhino', 'Hippo', 'Gorilla', 'Chimpanzee', 'Lemur',
-    'Sloth', 'Otter', 'Beaver', 'Badger', 'Hedgehog', 'Squirrel', 'Chipmunk', 'Racoon', 'Skunk', 'Flamingo',
-    'Peacock', 'Ostrich', 'Turkey', 'Swan', 'Goose', 'Pigeon', 'Crow', 'Raven', 'Vulture', 'Hawk',
-    'Falcon', 'Woodpecker', 'Hummingbird', 'Toucan', 'Chameleon', 'Gecko', 'Iguana', 'Komodo Dragon', 'Crocodile', 'Alligator',
-    'Turtle', 'Tortoise', 'Lobster', 'Shrimp', 'Squid', 'Clownfish', 'Goldfish', 'Pufferfish', 'Stingray', 'Manta Ray'
+export const EASY_WORDS = [
+    // Animals
+    'Cat', 'Dog', 'Fish', 'Bird', 'Duck', 'Frog', 'Cow', 'Pig', 'Sheep', 'Horse',
+    'Lion', 'Bear', 'Rabbit', 'Mouse', 'Snake', 'Bee', 'Ant', 'Spider', 'Owl', 'Fox',
+    'Crab', 'Whale', 'Shark', 'Turtle', 'Monkey', 'Panda', 'Zebra', 'Deer', 'Chicken', 'Goat',
+    'Bat', 'Worm', 'Snail', 'Butterfly', 'Ladybug', 'Starfish', 'Seal', 'Swan', 'Crow', 'Puppy',
+    // Food & Drink
+    'Apple', 'Banana', 'Pizza', 'Burger', 'Cake', 'Cookie', 'Donut', 'Egg', 'Bread', 'Cheese',
+    'Milk', 'Juice', 'Coffee', 'Tea', 'Water', 'Ice Cream', 'Pie', 'Candy', 'Lollipop', 'Cherry',
+    'Orange', 'Grape', 'Lemon', 'Carrot', 'Corn', 'Tomato', 'Potato', 'Onion', 'Hot Dog', 'Fries',
+    'Taco', 'Sushi', 'Noodle', 'Soup', 'Salad', 'Waffle', 'Pancake', 'Muffin', 'Popcorn', 'Honey',
+    // Everyday Objects
+    'Sun', 'Moon', 'Star', 'Cloud', 'Rain', 'Snow', 'Tree', 'Flower', 'Leaf', 'Grass',
+    'House', 'Door', 'Window', 'Bed', 'Chair', 'Table', 'Lamp', 'Clock', 'Key', 'Book',
+    'Pen', 'Pencil', 'Cup', 'Mug', 'Plate', 'Spoon', 'Fork', 'Knife', 'Bottle', 'Bag',
+    'Hat', 'Shoe', 'Sock', 'Shirt', 'Pants', 'Coat', 'Glasses', 'Watch', 'Ring', 'Crown',
+    'Ball', 'Bike', 'Car', 'Bus', 'Train', 'Boat', 'Plane', 'Rocket', 'Flag', 'Map',
+    'Phone', 'Camera', 'TV', 'Guitar', 'Drum', 'Piano', 'Bell', 'Box', 'Gift', 'Balloon',
+    'Umbrella', 'Mirror', 'Broom', 'Hammer', 'Scissors', 'Brush', 'Ladder', 'Bucket', 'Wheel', 'Anchor',
+    // Simple Actions & Body
+    'Run', 'Jump', 'Swim', 'Fly', 'Sleep', 'Eat', 'Drink', 'Smile', 'Cry', 'Laugh',
+    'Dance', 'Sing', 'Wave', 'Clap', 'Kick', 'Read', 'Write', 'Draw', 'Cook', 'Fish',
+    'Eye', 'Nose', 'Mouth', 'Ear', 'Hand', 'Foot', 'Heart', 'Bone', 'Tooth', 'Brain',
+    // Places & Fantasy
+    'Beach', 'Park', 'Farm', 'Zoo', 'School', 'Bridge', 'Road', 'River', 'Lake', 'Island',
+    'Fire', 'Water', 'Rock', 'Sand', 'Ghost', 'Robot', 'Alien', 'Angel', 'Dragon', 'King',
+    'Queen', 'Pirate', 'Ninja', 'Clown', 'Witch', 'Wizard', 'Snowman', 'Castle', 'Tent', 'Swing'
 ];
 
-const FOOD = [
-    'Pizza', 'Burger', 'Sushi', 'Taco', 'Sandwich', 'Pasta', 'Steak', 'Salad', 'Soup', 'Cake',
-    'Ice Cream', 'Chocolate', 'Bread', 'Cheese', 'Egg', 'Apple', 'Banana', 'Orange', 'Grape', 'Strawberry',
-    'Watermelon', 'Pineapple', 'Cherry', 'Peach', 'Pear', 'Lemon', 'Lime', 'Potato', 'Tomato', 'Onion',
-    'Carrot', 'Corn', 'Broccoli', 'Cookie', 'Donut', 'Pancake', 'Waffle', 'Bacon', 'Sausage', 'Hot Dog',
-    'Burrito', 'Nachos', 'Fries', 'Chips', 'Popcorn', 'Pretzel', 'Toast', 'Bagel', 'Croissant', 'Muffin',
-    'Pie', 'Tart', 'Brownie', 'Cupcake', 'Candy', 'Lollipop', 'Gum', 'Soda', 'Juice', 'Milk',
-    'Coffee', 'Tea', 'Water', 'Beer', 'Wine', 'Cocktail', 'Smoothie', 'Milkshake', 'Yogurt', 'Butter',
-    'Cream', 'Jam', 'Honey', 'Sugar', 'Salt', 'Pepper', 'Spice', 'Herb', 'Garlic', 'Ginger',
-    'Rice', 'Noodle', 'Dumpling', 'Curry', 'Stew', 'Roast', 'Grill', 'BBQ', 'Fried Chicken', 'Fish and Chips'
+export const MEDIUM_WORDS = [
+    // Animals
+    'Elephant', 'Giraffe', 'Penguin', 'Kangaroo', 'Octopus', 'Jellyfish', 'Dolphin', 'Flamingo', 'Peacock', 'Hedgehog',
+    'Squirrel', 'Beaver', 'Otter', 'Sloth', 'Camel', 'Rhino', 'Hippo', 'Gorilla', 'Koala', 'Raccoon',
+    'Skunk', 'Toucan', 'Pelican', 'Ostrich', 'Parrot', 'Seahorse', 'Lobster', 'Scorpion', 'Mosquito', 'Dragonfly',
+    'Chameleon', 'Crocodile', 'Cobra', 'Walrus', 'Reindeer', 'Alpaca', 'Meerkat', 'Platypus', 'Pufferfish', 'Stingray',
+    // Food & Kitchen
+    'Watermelon', 'Pineapple', 'Strawberry', 'Avocado', 'Broccoli', 'Mushroom', 'Garlic', 'Pretzel', 'Croissant', 'Bagel',
+    'Cupcake', 'Brownie', 'Milkshake', 'Smoothie', 'Sandwich', 'Burrito', 'Nachos', 'Spaghetti', 'Dumpling', 'Ramen',
+    'Steak', 'Bacon', 'Sausage', 'Omelette', 'Toast', 'Blender', 'Toaster', 'Kettle', 'Frying Pan', 'Teapot',
+    // Objects & Tech
+    'Computer', 'Laptop', 'Keyboard', 'Headphones', 'Microphone', 'Speaker', 'Controller', 'Drone', 'Telescope', 'Microscope',
+    'Compass', 'Binoculars', 'Flashlight', 'Backpack', 'Suitcase', 'Wallet', 'Passport', 'Trophy', 'Medal', 'Hourglass',
+    'Skateboard', 'Scooter', 'Surfboard', 'Snowboard', 'Helicopter', 'Submarine', 'Tractor', 'Ambulance', 'Fire Truck', 'Police Car',
+    'Sailboat', 'Hot Air Balloon', 'Parachute', 'Ferris Wheel', 'Rollercoaster', 'Trampoline', 'Treadmill', 'Barbell', 'Bowling', 'Archery',
+    'Violin', 'Trumpet', 'Saxophone', 'Accordion', 'Turntable', 'Easel', 'Palette', 'Origami', 'Pinata', 'Kite',
+    'Treasure Chest', 'Magic Wand', 'Crystal Ball', 'Hourglass', 'Scarecrow', 'Mailbox', 'Traffic Light', 'Fire Hydrant', 'Fountain', 'Hammock',
+    // Nature & Places
+    'Volcano', 'Waterfall', 'Tornado', 'Rainbow', 'Lightning', 'Mountain', 'Canyon', 'Desert', 'Jungle', 'Glacier',
+    'Cave', 'Campfire', 'Lighthouse', 'Windmill', 'Pyramid', 'Igloo', 'Treehouse', 'Skyscraper', 'Museum', 'Hospital',
+    'Bakery', 'Library', 'Stadium', 'Aquarium', 'Subway', 'Airport', 'Harbor', 'Greenhouse', 'Observatory', 'Factory',
+    // Characters & Professions
+    'Astronaut', 'Detective', 'Firefighter', 'Chef', 'Doctor', 'Scientist', 'Painter', 'Magician', 'Cowboy', 'Knight',
+    'Vampire', 'Zombie', 'Werewolf', 'Mermaid', 'Unicorn', 'Genie', 'Mummy', 'Supervillain', 'Superhero', 'Scuba Diver',
+    // Actions & Scenes
+    'Juggling', 'Climbing', 'Surfing', 'Skiing', 'Bowling', 'Fishing', 'Gardening', 'Painting', 'Camping', 'Hiking',
+    'Photobomb', 'Sleepwalk', 'Handshake', 'High Five', 'Tug of War', 'Hide and Seek', 'Pillow Fight', 'Selfie', 'Picnic', 'Barbecue'
 ];
 
-const OBJECTS = [
-    'Chair', 'Table', 'Lamp', 'Computer', 'Phone', 'Book', 'Pen', 'Clock', 'Key', 'Bag',
-    'Shoes', 'Glasses', 'Hat', 'Watch', 'Ring', 'Necklace', 'Guitar', 'Piano', 'Drum', 'Violin',
-    'Camera', 'TV', 'Radio', 'Headphones', 'Speaker', 'Car', 'Bike', 'Bus', 'Train', 'Plane',
-    'Boat', 'Ship', 'Rocket', 'Robot', 'Doll', 'Ball', 'Bat', 'Racket', 'Helmet', 'Umbrella',
-    'Bed', 'Sofa', 'Desk', 'Mirror', 'Window', 'Door', 'Wall', 'Floor', 'Ceiling', 'Roof',
-    'House', 'Building', 'School', 'Hospital', 'Bank', 'Store', 'Park', 'Bridge', 'Road', 'Street',
-    'Map', 'Flag', 'Money', 'Card', 'Ticket', 'Passport', 'Wallet', 'Purse', 'Backpack', 'Suitcase',
-    'Box', 'Bottle', 'Can', 'Cup', 'Mug', 'Glass', 'Plate', 'Bowl', 'Spoon', 'Fork'
+export const HARD_WORDS = [
+    // Abstract & Concepts
+    'Gravity', 'Mirage', 'Nostalgia', 'Deja Vu', 'Illusion', 'Paradox', 'Silence', 'Echo', 'Shadow', 'Reflection',
+    'Nightmare', 'Daydream', 'Curiosity', 'Patience', 'Courage', 'Jealousy', 'Surprise', 'Confusion', 'Freedom', 'Justice',
+    'Democracy', 'Strategy', 'Balance', 'Momentum', 'Velocity', 'Friction', 'Magnetism', 'Electricity', 'Radiation', 'Evolution',
+    'Photosynthesis', 'Metamorphosis', 'Hibernation', 'Migration', 'Camouflage', 'Constellation', 'Eclipse', 'Aurora', 'Supernova', 'Black Hole',
+    'Time Travel', 'Teleportation', 'Invisibility', 'Mind Reading', 'Parallel Universe', 'Zero Gravity', 'Butterfly Effect', 'Domino Effect',
+    // Idioms & Tricky Phrases
+    'Brainstorm', 'Cliffhanger', 'Photobomb', 'Plot Twist', 'Blind Spot', 'Silver Lining', 'Cold Shoulder', 'Break the Ice',
+    'Couch Potato', 'Night Owl', 'Early Bird', 'Bookworm', 'Wildcard', 'Poker Face', 'Double Agent', 'Undercover',
+    'Alibi', 'Conspiracy', 'Sabotage', 'Decoy', 'Red Herring', 'Smoke Screen', 'Trojan Horse', 'Escape Room',
+    // Complex Objects, Landmarks & Phenomena
+    'Labyrinth', 'Chandelier', 'Kaleidoscope', 'Metronome', 'Seismograph', 'Stethoscope', 'Typewriter', 'Gramophone', 'Sundial', 'Abacus',
+    'Periscope', 'Pendulum', 'Catapult', 'Drawbridge', 'Guillotines', 'Sarcophagus', 'Colosseum', 'Eiffel Tower', 'Taj Mahal', 'Great Wall',
+    'Stonehenge', 'Machu Picchu', 'Bermuda Triangle', 'Coral Reef', 'Oasis', 'Quicksand', 'Avalanche', 'Tsunami', 'Earthquake', 'Whirlpool',
+    'Geyser', 'Stalactite', 'Fossil', 'Skeleton Key', 'Lockpick', 'Fingerprint', 'Lie Detector', 'Hologram', 'Virtual Reality', 'Cybersecurity',
+    'Firewall', 'Algorithm', 'Encryption', 'Binary Code', 'Circuit Board', 'Solar Panel', 'Wind Turbine', 'Hydroelectric', 'Satellite', 'Space Station',
+    // Tricky Actions & Scenarios
+    'Procrastinate', 'Eavesdrop', 'Improvise', 'Negotiate', 'Hypnotize', 'Levitating', 'Vanishing', 'Disguise', 'Interrogation', 'Stakeout',
+    'Heist', 'Getaway', 'Counterfeit', 'Smuggling', 'Espionage', 'Whistleblower', 'Mastermind', 'Phantom', 'Doppelganger', 'Poltergeist',
+    'Origami Crane', 'Message in a Bottle', 'Shipwreck', 'Castaway', 'Treasure Map', 'Secret Passage', 'Trapdoor', 'Panic Room', 'Time Capsule', 'Solar Eclipse'
 ];
 
-const ACTIONS = [
-    'Run', 'Jump', 'Swim', 'Fly', 'Sleep', 'Eat', 'Drink', 'Read', 'Write', 'Draw',
-    'Sing', 'Dance', 'Play', 'Fight', 'Cry', 'Laugh', 'Smile', 'Cook', 'Clean', 'Wash',
-    'Drive', 'Ride', 'Walk', 'Climb', 'Dig', 'Build', 'Break', 'Fix', 'Cut', 'Sew',
-    'Paint', 'Type', 'Call', 'Text', 'Shop', 'Buy', 'Sell', 'Pay', 'Give', 'Take',
-    'Think', 'Dream', 'Work', 'Study', 'Learn', 'Teach', 'Help', 'Love', 'Hate', 'Fear',
-    'Win', 'Lose', 'Start', 'Stop', 'Open', 'Close', 'Enter', 'Exit', 'Push', 'Pull',
-    'Throw', 'Catch', 'Hit', 'Kick', 'Punch', 'Kiss', 'Hug', 'Hold', 'Carry', 'Lift'
-];
+export const WORD_BANK = Array.from(new Set([...EASY_WORDS, ...MEDIUM_WORDS, ...HARD_WORDS]));
 
-const PLACES_NATURE = [
-    'Beach', 'Mountain', 'Forest', 'Desert', 'Jungle', 'Island', 'Ocean', 'River', 'Lake', 'Waterfall',
-    'Volcano', 'Cave', 'Valley', 'Canyon', 'Park', 'Garden', 'Farm', 'Zoo', 'City', 'Village',
-    'Space', 'Moon', 'Sun', 'Star', 'Planet', 'Galaxy', 'Cloud', 'Rain', 'Snow', 'Storm',
-    'Wind', 'Fire', 'Earth', 'Water', 'Tree', 'Flower', 'Grass', 'Leaf', 'Rock', 'Sand'
-];
+export const DIFFICULTY_WORDS: Record<Exclude<WordDifficulty, 'mix'>, string[]> = {
+    easy: Array.from(new Set(EASY_WORDS)),
+    medium: Array.from(new Set(MEDIUM_WORDS)),
+    hard: Array.from(new Set(HARD_WORDS))
+};
 
-export const WORD_BANK = [
-    ...ANIMALS,
-    ...FOOD,
-    ...OBJECTS,
-    ...ACTIONS,
-    ...PLACES_NATURE
-];
-
-// For Categories if needed later
+// Backwards-compatible category map
 export const CATEGORIZED_WORDS = {
-    Animals: ANIMALS,
-    Food: FOOD,
-    Objects: OBJECTS,
-    Actions: ACTIONS,
-    Nature: PLACES_NATURE
+    Animals: [...EASY_WORDS.slice(0, 40), ...MEDIUM_WORDS.slice(0, 40)],
+    Food: [...EASY_WORDS.slice(40, 80), ...MEDIUM_WORDS.slice(40, 70)],
+    Objects: [...EASY_WORDS.slice(80, 140), ...MEDIUM_WORDS.slice(70, 130)],
+    Actions: [...EASY_WORDS.slice(140, 170), ...MEDIUM_WORDS.slice(170, 190)],
+    Nature: [...EASY_WORDS.slice(170), ...MEDIUM_WORDS.slice(130, 155), ...HARD_WORDS.slice(95, 115)]
 };

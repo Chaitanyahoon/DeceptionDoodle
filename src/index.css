@@ -5,10 +5,14 @@
 @tailwind utilities;
 
 @layer base {
+    html, body {
+        overflow-x: clip;
+    }
+
     body {
         font-family: 'Fredoka', sans-serif;
-        @apply bg-[#1E88E5] text-black overflow-hidden;
-        background-image: radial-gradient(#ffffff 2px, transparent 2px);
+        @apply bg-[#1E88E5] text-black;
+        background-image: radial-gradient(rgba(255, 255, 255, 0.35) 2px, transparent 2px);
         background-size: 24px 24px;
         background-color: #1E88E5;
     }
@@ -30,7 +34,7 @@
     }
 
     .btn-icon {
-        @apply inline-flex items-center justify-center rounded-full w-9 h-9 p-1;
+        @apply inline-flex items-center justify-center rounded-full min-w-[40px] min-h-[40px] w-10 h-10 p-1.5;
     }
 
     .btn-secondary {
@@ -46,21 +50,41 @@
     }
 }
 
-/* Custom Scrollbar */
+@keyframes loading-sweep {
+    0% {
+        transform: translateX(-120%);
+    }
+    100% {
+        transform: translateX(320%);
+    }
+}
+
+.animate-loading-sweep {
+    animation: loading-sweep 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .animate-loading-sweep {
+        animation: none;
+        transform: translateX(60%);
+    }
+}
+
+/* Subtle Scrollbar */
 ::-webkit-scrollbar {
-    width: 12px;
+    width: 6px;
+    height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-    background: #0D47A1;
+    background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-    background: #FFEB3B;
-    border: 3px solid #000;
-    border-radius: 6px;
+    background: rgba(17, 24, 39, 0.25);
+    border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: #FFD700;
+    background: rgba(17, 24, 39, 0.45);
 }

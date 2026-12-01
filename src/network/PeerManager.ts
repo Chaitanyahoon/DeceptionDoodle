@@ -19,6 +19,7 @@ export class PeerManager {
     private reconnectAttempts: number = 0;
     private maxReconnectAttempts: number = 5;
     private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    private initPromise: Promise<string> | null = null;
     private _isDestroyed: boolean = false;
     public myId: string = '';
     public isHost: boolean = false;
@@ -28,44 +29,95 @@ export class PeerManager {
     }
 
     /**
+     * Check whether the underlying PeerJS instance is initialized and ready
+     */
+    isReady(): boolean {
+        return Boolean(this.peer && !this._isDestroyed && this.myId);
+    }
+
+    /**
      * Initialize peer connection with optional host ID
      * @param hostId - Optional ID to claim (for host mode)
      * @returns Promise resolving to the peer ID
      */
     initialize(hostId?: string): Promise<string> {
-        return new Promise((resolve, reject) => {
+        if (this.isReady() && (!hostId || hostId === this.myId)) {
+            return Promise.resolve(this.myId);
+        }
+        if (this.initPromise) {
+            return this.initPromise;
+        }
+
+        this._isDestroyed = false;
+
+        this.initPromise = new Promise((resolve, reject) => {
+            if (this.peer) {
+                try {
+                    this.peer.destroy();
+                } catch {
+                    // Ignore cleanup errors on re-init
+                }
+                this.peer = null;
+            }
+
             const idToClaim = hostId || this.generateShortId();
+            let settled = false;
 
-            this.peer = new Peer(idToClaim, {
-                debug: 2
+            const iceServers: RTCIceServer[] = [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' }
+            ];
+            const turnUrl = import.meta.env?.VITE_TURN_URL;
+            if (turnUrl) {
+                iceServers.push({
+                    urls: turnUrl,
+                    username: import.meta.env?.VITE_TURN_USERNAME || undefined,
+                    credential: import.meta.env?.VITE_TURN_CREDENTIAL || undefined
+                });
+            }
+
+            const peer = new Peer(idToClaim, {
+                debug: 1,
+                config: { iceServers }
             });
+            this.peer = peer;
 
-            this.peer.on('open', (id) => {
-                console.log('My Peer ID is: ' + id);
+            peer.on('open', (id) => {
                 this.myId = id;
-                resolve(id);
+                this.reconnectAttempts = 0;
+                if (!settled) {
+                    settled = true;
+                    this.initPromise = null;
+                    resolve(id);
+                }
             });
 
-            this.peer.on('connection', (conn) => {
+            peer.on('connection', (conn) => {
                 this.handleConnection(conn);
             });
 
-            this.peer.on('error', (err) => {
-                console.error('Peer initialization error:', err);
-                reject(err);
+            peer.on('error', (err) => {
+                console.error('Peer error:', err);
+                if (!settled) {
+                    settled = true;
+                    this.initPromise = null;
+                    reject(err);
+                }
             });
 
             // Keep alive logic with improved reconnection
-            this.peer.on('disconnected', () => {
+            peer.on('disconnected', () => {
                 console.warn('Peer disconnected from signaling server. Attempting to reconnect...');
                 this.attemptReconnection();
             });
 
-            this.peer.on('close', () => {
+            peer.on('close', () => {
                 console.warn('Peer connection closed');
                 this.attemptReconnection();
             });
         });
+
+        return this.initPromise;
     }
 
     /**
@@ -108,6 +160,11 @@ export class PeerManager {
      */
     connect(peerId: string): Promise<void> {
         if (!this.peer) throw new Error("Peer not initialized");
+
+        const existing = this.connections.get(peerId);
+        if (existing && existing.open) {
+            return Promise.resolve();
+        }
 
         return new Promise((resolve, reject) => {
             const conn = this.peer!.connect(peerId);

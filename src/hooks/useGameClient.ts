@@ -1,75 +1,108 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { peerManager } from '../network/PeerManager';
-import type { GameContextState, ProtocolMessage, ChatMessage, DrawStroke, StrokeBatch } from '../network/types';
+import type { GameContextState, ProtocolMessage, ChatMessage, DrawStroke, StrokeBatch, StrokeAction } from '../network/types';
 import { INITIAL_GAME_STATE } from '../network/types';
 import { ConnectionMonitor, retryWithBackoff } from '../utils/networkUtils';
 
-type StrokeAction = DrawStroke | { type: 'UNDO' } | { type: 'START' } | { type: 'BATCH'; batch: StrokeBatch };
 type ConnectionStatus = 'connected' | 'connecting' | 'disconnected' | 'error';
 
-export const useGameClient = (hostId: string | undefined, myName: string, myAvatarId: string, isHost: boolean, onRemoteStroke?: (stroke: StrokeAction) => void) => {
+export const useGameClient = (
+    hostId: string | undefined,
+    myName: string,
+    myAvatarId: string,
+    isHost: boolean,
+    onRemoteStroke?: (stroke: StrokeAction) => void
+) => {
     const [gameState, setGameState] = useState<GameContextState>(INITIAL_GAME_STATE);
-    // Explicit connection status for UI
-    const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('disconnected');
-    const [isConnected, setIsConnected] = useState(false); // Keep for compatibility
+    const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>(isHost ? 'connected' : 'disconnected');
+    const [isConnected, setIsConnected] = useState(isHost);
 
-    // Network resilience refs
     const monitorRef = useRef<ConnectionMonitor | null>(null);
-    // const joinRetriesRef = useRef(0);
+    const isConnectingRef = useRef(false);
+    const isUnmountedRef = useRef(false);
+    const onRemoteStrokeRef = useRef(onRemoteStroke);
+    const joinInfoRef = useRef({ name: myName, avatarId: myAvatarId });
 
-    // Initialize monitor
     useEffect(() => {
+        onRemoteStrokeRef.current = onRemoteStroke;
+    }, [onRemoteStroke]);
+
+    useEffect(() => {
+        joinInfoRef.current = { name: myName, avatarId: myAvatarId };
+    }, [myName, myAvatarId]);
+
+    useEffect(() => {
+        isUnmountedRef.current = false;
         if (!isHost) {
-            monitorRef.current = new ConnectionMonitor(3000, 8000); // Faster detection (was 5000/15000)
+            monitorRef.current = new ConnectionMonitor(3000, 8000);
         }
         return () => {
+            isUnmountedRef.current = true;
             monitorRef.current?.stop();
         };
     }, [isHost]);
 
-    const connectToHost = async () => {
+    const joinGame = useCallback((name: string, avatarId: string) => {
+        if (hostId) {
+            peerManager.send(hostId, {
+                type: 'JOIN_REQUEST',
+                payload: { name, avatarId }
+            });
+        }
+    }, [hostId]);
+
+    const connectToHost = useCallback(async () => {
         if (!hostId || isHost) {
             if (isHost) setConnectionStatus('connected');
             return;
         }
+        if (isConnectingRef.current || !peerManager.isReady()) {
+            return;
+        }
 
+        isConnectingRef.current = true;
         setConnectionStatus('connecting');
         monitorRef.current?.stop();
 
         try {
-            console.log(`Attempting to connect to host: ${hostId}`);
-
             await retryWithBackoff(
                 async () => {
+                    if (isUnmountedRef.current) throw new Error('Unmounted');
                     await peerManager.connect(hostId);
                 },
-                10, // Max retries
-                300 // Initial delay
+                8,
+                350
             );
+
+            if (isUnmountedRef.current) return;
 
             setIsConnected(true);
             setConnectionStatus('connected');
 
-            // Start monitoring with AUTO-RECONNECT
             monitorRef.current?.start(
                 () => {
                     if (hostId) peerManager.send(hostId, { type: 'PING', payload: {} });
                 },
                 () => {
                     console.warn('Connection heartbeat timed out. Reconnecting...');
-                    connectToHost(); // Recursive reconnect!
+                    void connectToHost();
                 }
             );
 
-            if (myName) {
-                joinGame(myName, myAvatarId);
+            const { name, avatarId } = joinInfoRef.current;
+            if (name) {
+                joinGame(name, avatarId);
             }
         } catch (err) {
-            console.error("Connection failed after retries", err);
-            setIsConnected(false);
-            setConnectionStatus('error');
+            if (!isUnmountedRef.current) {
+                console.error('Connection failed after retries', err);
+                setIsConnected(false);
+                setConnectionStatus('error');
+            }
+        } finally {
+            isConnectingRef.current = false;
         }
-    };
+    }, [hostId, isHost, joinGame]);
 
     useEffect(() => {
         if (!hostId || isHost) return;
@@ -84,48 +117,39 @@ export const useGameClient = (hostId: string | undefined, myName: string, myAvat
 
         const handleDisconnect = (peerId: string) => {
             if (peerId === hostId) {
-                console.log("Host disconnected event received");
                 setIsConnected(false);
                 setConnectionStatus('disconnected');
                 monitorRef.current?.stop();
-                // We could trigger connectToHost() here too, 
-                // but let's let the monitor timeout handle it to avoid double-triggers?
-                // Or trigger immediately for faster response?
-                // PeerJS 'close' event is definitive. Let's reconnect.
-                connectToHost();
+                void connectToHost();
             }
         };
 
         peerManager.on('CONNECT', handleConnect);
         peerManager.on('DISCONNECT', handleDisconnect);
 
-        // Initial Connection
-        connectToHost();
+        void connectToHost();
 
         return () => {
             peerManager.off('CONNECT', handleConnect);
             peerManager.off('DISCONNECT', handleDisconnect);
             monitorRef.current?.stop();
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [hostId, isHost, myName, myAvatarId]);
+    }, [hostId, isHost, connectToHost]);
 
-    const handleData = useCallback(({ peerId, data }: { peerId: string, data: ProtocolMessage }) => {
-        if (peerId !== hostId) return; // Ignore non-host messages
+    const handleData = useCallback(({ peerId, data }: { peerId: string; data: ProtocolMessage }) => {
+        if (peerId !== hostId) return;
 
-        // Record heartbeat on any message from host
         monitorRef.current?.recordHeartbeat();
+        const strokeHandler = onRemoteStrokeRef.current;
 
         switch (data.type) {
             case 'PING':
-                // Reply with PONG
                 if (hostId) peerManager.send(hostId, { type: 'PONG', payload: {} });
                 break;
             case 'GAME_STATE_UPDATE':
                 setGameState(data.payload);
                 break;
             case 'PLAYER_UPDATE':
-                // Merge private info into state
                 if (data.payload.prompt) {
                     setGameState(prev => ({
                         ...prev,
@@ -135,105 +159,84 @@ export const useGameClient = (hostId: string | undefined, myName: string, myAvat
                 }
                 break;
             case 'DRAW_STROKE':
-                if (onRemoteStroke) onRemoteStroke(data.payload);
+                strokeHandler?.(data.payload);
                 break;
             case 'STROKE_BATCH':
-                if (onRemoteStroke) onRemoteStroke({ type: 'BATCH', batch: data.payload });
+                strokeHandler?.({ type: 'BATCH', batch: data.payload });
                 break;
             case 'UNDO_STROKE':
-                if (onRemoteStroke) onRemoteStroke({ type: 'UNDO' });
+                strokeHandler?.({ type: 'UNDO' });
+                break;
+            case 'REDO_STROKE':
+                strokeHandler?.({ type: 'REDO' });
                 break;
             case 'STROKE_START':
-                if (onRemoteStroke) onRemoteStroke({ type: 'START' });
+                strokeHandler?.({ type: 'START' });
+                break;
+            case 'CLEAR_CANVAS':
+                strokeHandler?.({ type: 'CLEAR' });
+                break;
+            case 'CANVAS_SYNC':
+                strokeHandler?.({ type: 'SYNC', dataUrl: data.payload.dataUrl });
                 break;
         }
-    }, [hostId, onRemoteStroke]);
+    }, [hostId]);
 
     useEffect(() => {
-        if (!hostId) return;
+        if (!hostId || isHost) return;
         peerManager.on('DATA', handleData);
         return () => {
             peerManager.off('DATA', handleData);
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [hostId]);
-
-    const joinGame = (name: string, avatarId: string) => {
-        if (hostId) {
-            peerManager.send(hostId, {
-                type: 'JOIN_REQUEST',
-                payload: { name, avatarId }
-            });
-        }
-    };
+    }, [hostId, isHost, handleData]);
 
     const submitDrawing = (dataUrl: string) => {
         if (hostId) {
-            peerManager.send(hostId, {
-                type: 'SUBMIT_DRAWING',
-                payload: dataUrl
-            });
+            peerManager.send(hostId, { type: 'SUBMIT_DRAWING', payload: dataUrl });
         }
     };
 
     const selectWord = (word: string) => {
         if (hostId) {
-            peerManager.send(hostId, {
-                type: 'SELECT_WORD',
-                payload: word
-            });
+            peerManager.send(hostId, { type: 'SELECT_WORD', payload: word });
         }
     };
 
     const submitVote = (votedForId: string) => {
         if (hostId) {
-            peerManager.send(hostId, {
-                type: 'SUBMIT_VOTE',
-                payload: votedForId
-            });
+            peerManager.send(hostId, { type: 'SUBMIT_VOTE', payload: votedForId });
         }
     };
 
     const sendChatMessage = (msg: ChatMessage) => {
         if (hostId) {
-            peerManager.send(hostId, {
-                type: 'CHAT_MESSAGE',
-                payload: msg
-            });
+            peerManager.send(hostId, { type: 'CHAT_MESSAGE', payload: msg });
         }
     };
 
     const sendStroke = (stroke: DrawStroke) => {
         if (hostId) {
-            peerManager.send(hostId, {
-                type: 'DRAW_STROKE',
-                payload: stroke
-            });
+            peerManager.send(hostId, { type: 'DRAW_STROKE', payload: stroke });
         }
     };
 
     const sendStrokeBatch = (batch: StrokeBatch) => {
         if (hostId) {
-            peerManager.send(hostId, {
-                type: 'STROKE_BATCH',
-                payload: batch
-            });
+            peerManager.send(hostId, { type: 'STROKE_BATCH', payload: batch });
         }
     };
 
     const changeAvatar = (avatarId: string) => {
         if (hostId) {
-            peerManager.send(hostId, {
-                type: 'AVATAR_UPDATE',
-                payload: { avatarId }
-            });
+            peerManager.send(hostId, { type: 'AVATAR_UPDATE', payload: { avatarId } });
         }
     };
 
     return {
         gameState,
         isConnected,
-        connectionStatus, // Expose status
+        connectionStatus,
+        connectToHost,
         joinGame,
         submitDrawing,
         submitVote,
@@ -245,8 +248,14 @@ export const useGameClient = (hostId: string | undefined, myName: string, myAvat
         sendUndo: () => {
             if (hostId) peerManager.send(hostId, { type: 'UNDO_STROKE', payload: {} });
         },
+        sendRedo: () => {
+            if (hostId) peerManager.send(hostId, { type: 'REDO_STROKE', payload: {} });
+        },
         sendStrokeStart: () => {
             if (hostId) peerManager.send(hostId, { type: 'STROKE_START', payload: {} });
+        },
+        sendClear: () => {
+            if (hostId) peerManager.send(hostId, { type: 'CLEAR_CANVAS', payload: {} });
         }
     };
 };

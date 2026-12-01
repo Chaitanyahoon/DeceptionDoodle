@@ -1,16 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Send } from 'lucide-react';
 import type { ChatMessage } from '../network/types';
-// import { motion, AnimatePresence } from 'framer-motion';
+import { getHintMeta } from '../utils/gameLogic';
 
 interface ChatPanelProps {
     messages: ChatMessage[];
     onSendMessage: (text: string) => void;
     myPlayerId: string;
     drawerId?: string; // To disable guessing if you are drawing
+    hint?: string;
 }
 
-const ChatPanel: React.FC<ChatPanelProps> = ({ messages, onSendMessage, myPlayerId, drawerId }) => {
+const ChatPanel: React.FC<ChatPanelProps> = ({ messages, onSendMessage, myPlayerId, drawerId, hint }) => {
     const [input, setInput] = useState('');
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -23,6 +24,9 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ messages, onSendMessage, myPlayer
     }, [messages]);
 
     const isDrawer = drawerId === myPlayerId;
+    const hintMeta = !isDrawer ? getHintMeta(hint) : null;
+    const typedLength = input.trim().length;
+    const targetLength = hint?.length ?? 0;
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -63,23 +67,54 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ messages, onSendMessage, myPlayer
                 <div ref={messagesEndRef} />
             </div>
 
+            {/* Active Word Length Strip for Guessers */}
+            {hintMeta && (
+                <div className="px-4 pt-2 pb-0 flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 min-w-0 truncate font-mono font-black text-black">
+                        {hintMeta.words.map((segment, idx) => (
+                            <span key={idx} className="tracking-[0.2em]">
+                                {segment}
+                            </span>
+                        ))}
+                    </div>
+                    <span className="bg-[#FFEB3B] border-2 border-black rounded-md px-1.5 py-0.5 font-mono font-black text-[11px] text-black shrink-0">
+                        {hintMeta.countLabel} letters
+                    </span>
+                </div>
+            )}
+
             {/* Input Area */}
-            <form onSubmit={handleSubmit} className="p-4 bg-transparent">
-                <div className="relative">
+            <form onSubmit={handleSubmit} className="p-4 pt-2 bg-transparent">
+                <div className="relative flex items-center">
                     <input
                         type="text"
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
                         placeholder={isDrawer ? "Drawing mode: chat is paused" : "Type your guess here..."}
-                        className={`w-full bg-white border-2 border-black rounded-xl py-3 pl-4 pr-12 text-black placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-purple-200 shadow-[2px_2px_0px_#000] ${isDrawer ? 'opacity-60 cursor-not-allowed' : 'opacity-100'}`}
+                        className={`w-full bg-white border-2 border-black rounded-xl py-3 pl-4 ${
+                            hintMeta ? 'pr-24' : 'pr-12'
+                        } text-black placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-purple-200 shadow-[2px_2px_0px_#000] ${isDrawer ? 'opacity-60 cursor-not-allowed' : 'opacity-100'}`}
                         disabled={isDrawer}
                         aria-disabled={isDrawer}
                     />
+                    {hintMeta && (
+                        <span
+                            aria-label={`Typed ${typedLength} of ${targetLength} characters`}
+                            className={`absolute right-12 px-1.5 py-0.5 rounded-md border font-mono font-black text-[11px] pointer-events-none ${
+                                typedLength === targetLength
+                                    ? 'bg-emerald-100 border-emerald-500 text-emerald-800'
+                                    : 'bg-slate-100 border-gray-300 text-gray-600'
+                            }`}
+                        >
+                            {typedLength}/{targetLength}
+                        </span>
+                    )}
                     <button
                         type="submit"
                         disabled={isDrawer}
                         aria-disabled={isDrawer}
-                        className={`absolute right-2 top-1/2 -translate-y-1/2 btn-icon btn-primary`}
+                        aria-label="Send message"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 btn-icon btn-primary"
                     >
                         <Send size={16} className="text-black" />
                     </button>

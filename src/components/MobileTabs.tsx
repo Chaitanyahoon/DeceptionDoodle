@@ -8,8 +8,10 @@ interface MobileTabsProps {
 
 const MobileTabs = ({ activeTab, onTabChange, unreadCount }: MobileTabsProps) => {
     return (
-        <div className="md:hidden h-16 bg-white border-t-[3px] border-black flex items-center justify-around px-4 z-50 shrink-0 shadow-[0px_-4px_0px_rgba(0,0,0,0.1)]">
+        <div className="lg:hidden h-16 bg-white border-t-[3px] border-black flex items-center justify-around px-4 z-50 shrink-0 shadow-[0px_-4px_0px_rgba(0,0,0,0.08)]">
             <button
+                type="button"
+                aria-label="Game tab"
                 onClick={() => onTabChange('GAME')}
                 className={`flex flex-col items-center justify-center p-2 rounded-xl transition-all ${activeTab === 'GAME' ? 'text-black scale-110' : 'text-gray-400'}`}
             >
@@ -19,6 +21,8 @@ const MobileTabs = ({ activeTab, onTabChange, unreadCount }: MobileTabsProps) =>
             </button>
 
             <button
+                type="button"
+                aria-label="Chat tab"
                 onClick={() => onTabChange('CHAT')}
                 className={`flex flex-col items-center justify-center p-2 rounded-xl transition-all relative ${activeTab === 'CHAT' ? 'text-black scale-110' : 'text-gray-400'}`}
             >
@@ -33,6 +37,8 @@ const MobileTabs = ({ activeTab, onTabChange, unreadCount }: MobileTabsProps) =>
             </button>
 
             <button
+                type="button"
+                aria-label="Players tab"
                 onClick={() => onTabChange('PLAYERS')}
                 className={`flex flex-col items-center justify-center p-2 rounded-xl transition-all ${activeTab === 'PLAYERS' ? 'text-black scale-110' : 'text-gray-400'}`}
             >

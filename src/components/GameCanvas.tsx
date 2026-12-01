@@ -1,41 +1,60 @@
 import React, { useRef, useEffect, useState, useImperativeHandle, forwardRef, useCallback } from 'react';
-import type { CanvasRef, DrawStroke, StrokeBatch } from '../network/types';
+import type { CanvasRef, DrawStroke, DrawingTool, ShapeKind, StrokeBatch } from '../network/types';
 import { hapticFeedback } from '../utils/mobile';
+import { validateSafeImageDataUrl } from '../utils/validation';
 
 interface GameCanvasProps {
     color?: string;
     brushSize?: number;
-    isEraser?: boolean;
+    tool?: DrawingTool;
     isAdmin?: boolean;
-    isFillMode?: boolean;
     onStroke?: (stroke: DrawStroke) => void;
     onStrokeBatch?: (batch: StrokeBatch) => void;
     onStrokeStart?: () => void;
+    onPickColor?: (hex: string) => void;
 }
 
 // Internal fixed resolution for coordinate synchronization
-const INTERNAL_WIDTH = 2000;
-const INTERNAL_HEIGHT = 2000;
+const INTERNAL_WIDTH = 1200;
+const INTERNAL_HEIGHT = 1200;
+const MAX_HISTORY_STEPS = 12;
+
+const isShapeTool = (tool: DrawingTool): tool is ShapeKind =>
+    tool === 'line' || tool === 'circle' || tool === 'rect' || tool === 'triangle';
 
 const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
     color = '#000000',
     brushSize = 5,
-    isEraser = false,
+    tool = 'brush',
     isAdmin = false,
-    isFillMode = false,
     onStroke,
     onStrokeBatch,
-    onStrokeStart
+    onStrokeStart,
+    onPickColor
 }, ref) => {
+    const isEraser = tool === 'eraser';
+    const isFillMode = tool === 'fill';
+    const isEyedropper = tool === 'eyedropper';
+    const shapeMode = isShapeTool(tool);
+
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const offscreenRef = useRef<HTMLCanvasElement | null>(null);
     const [isDrawing, setIsDrawing] = useState(false);
     const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
     const offCtxRef = useRef<CanvasRenderingContext2D | null>(null);
-    const lastPos = useRef<{ x: number, y: number } | null>(null);
+    const lastPos = useRef<{ x: number; y: number } | null>(null);
+    const shapeStartRef = useRef<{ x: number; y: number } | null>(null);
+    const shapeCurrentRef = useRef<{ x: number; y: number } | null>(null);
     const strokeBatchRef = useRef<DrawStroke[]>([]);
     const lastBatchTimeRef = useRef<number>(0);
     const historyRef = useRef<ImageData[]>([]);
+    const redoRef = useRef<ImageData[]>([]);
+    const [cursorPreview, setCursorPreview] = useState<{ x: number; y: number; visible: boolean; displaySize: number }>({
+        x: 0,
+        y: 0,
+        visible: false,
+        displaySize: 10
+    });
 
     // Initialize Offscreen Canvas
     useEffect(() => {
@@ -64,15 +83,14 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
         const resizeObserver = new ResizeObserver(() => {
             const dpr = window.devicePixelRatio || 1;
             const rect = canvas.getBoundingClientRect();
-            
-            // Set display size
+
             canvas.width = rect.width * dpr;
             canvas.height = rect.height * dpr;
-            
-            // Scale context to match DPR
+
             if (ctx) {
                 ctx.scale(dpr, dpr);
-                // Redraw from offscreen
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
                 if (offscreenRef.current) {
                     ctx.drawImage(offscreenRef.current, 0, 0, rect.width, rect.height);
                 }
@@ -88,39 +106,42 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
         const offCtx = offCtxRef.current;
         if (offCtx) {
             offCtx.strokeStyle = isEraser ? '#ffffff' : color;
-            // Map brush size from screen space to internal space
-            // Assuming default screen width is around 1000px for scale 2
             offCtx.lineWidth = brushSize * (INTERNAL_WIDTH / 1000);
         }
     }, [color, brushSize, isEraser]);
 
-    // Periodic batch flushing to prevent stuck strokes
-    // flushBatch is defined below using useCallback so we declare the interval after
-    // the function is available. We'll set up the interval in an effect that depends
-    // on the stable flushBatch reference.
-
     const getInternalPos = (e: React.MouseEvent | React.TouchEvent) => {
         const canvas = canvasRef.current;
         if (!canvas) return { x: 0, y: 0 };
-        
+
         const rect = canvas.getBoundingClientRect();
-        let clientX, clientY;
+        let clientX: number;
+        let clientY: number;
         if ('touches' in e) {
-            clientX = e.touches[0].clientX;
-            clientY = e.touches[0].clientY;
+            const touch = e.touches[0] || e.changedTouches[0];
+            clientX = touch ? touch.clientX : 0;
+            clientY = touch ? touch.clientY : 0;
         } else {
             clientX = (e as React.MouseEvent).clientX;
             clientY = (e as React.MouseEvent).clientY;
         }
 
-        // Map from client coordinates to internal fixed resolution
+        const rawX = Math.floor(((clientX - rect.left) / Math.max(1, rect.width)) * INTERNAL_WIDTH);
+        const rawY = Math.floor(((clientY - rect.top) / Math.max(1, rect.height)) * INTERNAL_HEIGHT);
         return {
-            x: Math.floor(((clientX - rect.left) / rect.width) * INTERNAL_WIDTH),
-            y: Math.floor(((clientY - rect.top) / rect.height) * INTERNAL_HEIGHT)
+            x: Math.max(0, Math.min(INTERNAL_WIDTH - 1, rawX)),
+            y: Math.max(0, Math.min(INTERNAL_HEIGHT - 1, rawY))
         };
     };
 
     const drawLine = (ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number, strokeColor: string, size: number) => {
+        if (x1 === x2 && y1 === y2) {
+            ctx.beginPath();
+            ctx.fillStyle = strokeColor;
+            ctx.arc(x1, y1, size / 2, 0, Math.PI * 2);
+            ctx.fill();
+            return;
+        }
         ctx.beginPath();
         ctx.strokeStyle = strokeColor;
         ctx.lineWidth = size;
@@ -129,26 +150,176 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
         ctx.stroke();
     };
 
+    const drawShape = (
+        ctx: CanvasRenderingContext2D,
+        x1: number,
+        y1: number,
+        x2: number,
+        y2: number,
+        strokeColor: string,
+        size: number,
+        shape: ShapeKind
+    ) => {
+        ctx.beginPath();
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = size;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        if (shape === 'line') {
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+        } else if (shape === 'circle') {
+            const radius = Math.max(1, Math.hypot(x2 - x1, y2 - y1));
+            ctx.arc(x1, y1, radius, 0, Math.PI * 2);
+            ctx.stroke();
+        } else if (shape === 'rect') {
+            ctx.strokeRect(
+                Math.min(x1, x2),
+                Math.min(y1, y2),
+                Math.abs(x2 - x1),
+                Math.abs(y2 - y1)
+            );
+        } else if (shape === 'triangle') {
+            const topX = (x1 + x2) / 2;
+            const topY = Math.min(y1, y2);
+            const bottomY = Math.max(y1, y2);
+            ctx.moveTo(topX, topY);
+            ctx.lineTo(Math.max(x1, x2), bottomY);
+            ctx.lineTo(Math.min(x1, x2), bottomY);
+            ctx.closePath();
+            ctx.stroke();
+        }
+    };
+
     const syncToVisible = () => {
         const canvas = canvasRef.current;
         const ctx = ctxRef.current;
         const offscreen = offscreenRef.current;
         if (!canvas || !ctx || !offscreen) return;
-        
+
         const rect = canvas.getBoundingClientRect();
         ctx.clearRect(0, 0, rect.width, rect.height);
         ctx.drawImage(offscreen, 0, 0, rect.width, rect.height);
+    };
+
+    const drawShapePreviewOnVisible = (x1: number, y1: number, x2: number, y2: number, shape: ShapeKind) => {
+        const canvas = canvasRef.current;
+        const ctx = ctxRef.current;
+        if (!canvas || !ctx) return;
+
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = rect.width / INTERNAL_WIDTH;
+        const scaleY = rect.height / INTERNAL_HEIGHT;
+        const displayStroke = Math.max(1.5, brushSize * (rect.width / 1000));
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = displayStroke;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        if (shape === 'line') {
+            ctx.moveTo(x1 * scaleX, y1 * scaleY);
+            ctx.lineTo(x2 * scaleX, y2 * scaleY);
+            ctx.stroke();
+        } else if (shape === 'circle') {
+            const rx = Math.hypot((x2 - x1) * scaleX, (y2 - y1) * scaleY);
+            ctx.arc(x1 * scaleX, y1 * scaleY, Math.max(1, rx), 0, Math.PI * 2);
+            ctx.stroke();
+        } else if (shape === 'rect') {
+            const left = Math.min(x1, x2) * scaleX;
+            const top = Math.min(y1, y2) * scaleY;
+            ctx.strokeRect(left, top, Math.abs(x2 - x1) * scaleX, Math.abs(y2 - y1) * scaleY);
+        } else if (shape === 'triangle') {
+            const topX = ((x1 + x2) / 2) * scaleX;
+            const topY = Math.min(y1, y2) * scaleY;
+            const bottomY = Math.max(y1, y2) * scaleY;
+            ctx.moveTo(topX, topY);
+            ctx.lineTo(Math.max(x1, x2) * scaleX, bottomY);
+            ctx.lineTo(Math.min(x1, x2) * scaleX, bottomY);
+            ctx.closePath();
+            ctx.stroke();
+        }
+        ctx.restore();
+    };
+
+    const flushBatch = useCallback((force = false) => {
+        const now = Date.now();
+        const timeSinceLastBatch = now - lastBatchTimeRef.current;
+
+        if (strokeBatchRef.current.length > 0 && (force || strokeBatchRef.current.length >= 3 || timeSinceLastBatch > 100)) {
+            if (onStrokeBatch) {
+                onStrokeBatch({
+                    strokes: [...strokeBatchRef.current],
+                    timestamp: now
+                });
+            } else if (onStroke) {
+                onStroke(strokeBatchRef.current[strokeBatchRef.current.length - 1]);
+            }
+            strokeBatchRef.current = [];
+            lastBatchTimeRef.current = now;
+        }
+    }, [onStrokeBatch, onStroke]);
+
+    useEffect(() => {
+        const interval = setInterval(() => {
+            flushBatch();
+        }, 50);
+
+        return () => clearInterval(interval);
+    }, [flushBatch]);
+
+    const saveHistory = () => {
+        const offCtx = offCtxRef.current;
+        if (!offCtx) return;
+        if (historyRef.current.length >= MAX_HISTORY_STEPS) historyRef.current.shift();
+        historyRef.current.push(offCtx.getImageData(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT));
+        redoRef.current = [];
+    };
+
+    const undo = () => {
+        const offCtx = offCtxRef.current;
+        if (!offCtx || historyRef.current.length === 0) return;
+        if (redoRef.current.length >= MAX_HISTORY_STEPS) redoRef.current.shift();
+        redoRef.current.push(offCtx.getImageData(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT));
+        const previousState = historyRef.current.pop();
+        if (previousState) {
+            offCtx.putImageData(previousState, 0, 0);
+            syncToVisible();
+        }
+    };
+
+    const redo = () => {
+        const offCtx = offCtxRef.current;
+        if (!offCtx || redoRef.current.length === 0) return;
+        if (historyRef.current.length >= MAX_HISTORY_STEPS) historyRef.current.shift();
+        historyRef.current.push(offCtx.getImageData(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT));
+        const nextState = redoRef.current.pop();
+        if (nextState) {
+            offCtx.putImageData(nextState, 0, 0);
+            syncToVisible();
+        }
     };
 
     const draw = (e: React.MouseEvent | React.TouchEvent) => {
         if ('touches' in e) e.preventDefault();
 
         const offCtx = offCtxRef.current;
-        if (!isDrawing || !offCtx || !canvasRef.current || isAdmin || isFillMode) return;
+        if (!isDrawing || !offCtx || !canvasRef.current || isAdmin || isFillMode || isEyedropper) return;
 
         const { x, y } = getInternalPos(e);
-        const currentLast = lastPos.current || { x, y };
 
+        if (isShapeTool(tool) && shapeStartRef.current) {
+            shapeCurrentRef.current = { x, y };
+            syncToVisible();
+            drawShapePreviewOnVisible(shapeStartRef.current.x, shapeStartRef.current.y, x, y, tool);
+            return;
+        }
+
+        const currentLast = lastPos.current || { x, y };
         const strokeColor = isEraser ? '#ffffff' : color;
         const internalSize = brushSize * (INTERNAL_WIDTH / 1000);
 
@@ -165,62 +336,26 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
         };
 
         strokeBatchRef.current.push(stroke);
-        if (strokeBatchRef.current.length >= 3) flushBatch(); // Reduced from 8 to 3 for better responsiveness
+        if (strokeBatchRef.current.length >= 3) flushBatch();
 
         lastPos.current = { x, y };
     };
 
-    const flushBatch = useCallback((force = false) => {
-        const now = Date.now();
-        const timeSinceLastBatch = now - lastBatchTimeRef.current;
-
-        if (strokeBatchRef.current.length > 0 && (force || strokeBatchRef.current.length >= 3 || timeSinceLastBatch > 100)) {
-            if (onStrokeBatch) {
-                onStrokeBatch({
-                    strokes: [...strokeBatchRef.current],
-                    timestamp: now
-                });
-            } else if (onStroke) {
-                // Send the most recent stroke for immediate feedback
-                onStroke(strokeBatchRef.current[strokeBatchRef.current.length - 1]);
-            }
-            strokeBatchRef.current = [];
-            lastBatchTimeRef.current = now;
-        }
-    }, [onStrokeBatch, onStroke]);
-
-    useEffect(() => {
-        const interval = setInterval(() => {
-            flushBatch();
-        }, 50); // Flush every 50ms to ensure responsiveness
-
-        return () => clearInterval(interval);
-    }, [flushBatch]);
-
-    const saveHistory = () => {
-        const offCtx = offCtxRef.current;
-        if (!offCtx) return;
-        if (historyRef.current.length >= 20) historyRef.current.shift();
-        historyRef.current.push(offCtx.getImageData(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT));
-    };
-
-    const undo = () => {
-        const offCtx = offCtxRef.current;
-        if (!offCtx || historyRef.current.length === 0) return;
-        const previousState = historyRef.current.pop();
-        if (previousState) {
-            offCtx.putImageData(previousState, 0, 0);
-            syncToVisible();
-        }
-    };
-
     const startDrawing = (e: React.MouseEvent | React.TouchEvent) => {
+        if (isAdmin) return;
         if ('touches' in e) {
             e.preventDefault();
             hapticFeedback.light();
         }
 
         const { x, y } = getInternalPos(e);
+
+        if (isEyedropper && offCtxRef.current) {
+            const pixel = offCtxRef.current.getImageData(x, y, 1, 1).data;
+            const toHex = (v: number) => v.toString(16).padStart(2, '0');
+            onPickColor?.(`#${toHex(pixel[0])}${toHex(pixel[1])}${toHex(pixel[2])}`);
+            return;
+        }
 
         if (isFillMode) {
             saveHistory();
@@ -233,15 +368,45 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
         saveHistory();
         if (onStrokeStart) onStrokeStart();
 
+        if (isShapeTool(tool)) {
+            shapeStartRef.current = { x, y };
+            shapeCurrentRef.current = { x, y };
+            return;
+        }
+
         lastPos.current = { x, y };
         strokeBatchRef.current = [];
         draw(e);
     };
 
     const stopDrawing = () => {
+        if (isDrawing && isShapeTool(tool) && shapeStartRef.current && shapeCurrentRef.current && offCtxRef.current) {
+            const start = shapeStartRef.current;
+            const end = shapeCurrentRef.current;
+            const internalSize = brushSize * (INTERNAL_WIDTH / 1000);
+
+            drawShape(offCtxRef.current, start.x, start.y, end.x, end.y, color, internalSize, tool);
+            syncToVisible();
+
+            if (onStroke) {
+                onStroke({
+                    x: end.x,
+                    y: end.y,
+                    lastX: start.x,
+                    lastY: start.y,
+                    color,
+                    size: internalSize,
+                    isEraser: false,
+                    shape: tool
+                });
+            }
+        }
+
         setIsDrawing(false);
         lastPos.current = null;
-        flushBatch(true); // Force flush any remaining strokes
+        shapeStartRef.current = null;
+        shapeCurrentRef.current = null;
+        flushBatch(true);
     };
 
     const floodFill = (startX: number, startY: number, fillColor: string, emit = true) => {
@@ -257,6 +422,9 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
         };
 
         const hexToRgb = (hex: string) => {
+            if (!/^#[0-9a-fA-F]{6}$/.test(hex)) {
+                return { r: 0, g: 0, b: 0, a: 255 };
+            }
             const r = parseInt(hex.slice(1, 3), 16);
             const g = parseInt(hex.slice(3, 5), 16);
             const b = parseInt(hex.slice(5, 7), 16);
@@ -317,8 +485,26 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
 
     useImperativeHandle(ref, () => ({
         exportImage: () => offscreenRef.current?.toDataURL('image/png') || '',
-        clear: () => {
+        loadImage: (dataUrl: string) => {
+            if (!validateSafeImageDataUrl(dataUrl) || !offCtxRef.current) return;
+            const img = new Image();
+            img.onload = () => {
+                if (!offCtxRef.current) return;
+                offCtxRef.current.fillStyle = '#ffffff';
+                offCtxRef.current.fillRect(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT);
+                offCtxRef.current.drawImage(img, 0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT);
+                syncToVisible();
+            };
+            img.src = dataUrl;
+        },
+        clear: (resetHistory = false) => {
             if (offCtxRef.current) {
+                if (!resetHistory) {
+                    saveHistory();
+                } else {
+                    historyRef.current = [];
+                    redoRef.current = [];
+                }
                 offCtxRef.current.fillStyle = '#ffffff';
                 offCtxRef.current.fillRect(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT);
                 syncToVisible();
@@ -326,43 +512,89 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
         },
         drawRemoteStroke: (stroke: DrawStroke) => {
             if (stroke.size === 0) floodFill(stroke.x, stroke.y, stroke.color, false);
-            else if (offCtxRef.current) {
+            else if (stroke.shape && offCtxRef.current) {
+                drawShape(offCtxRef.current, stroke.lastX, stroke.lastY, stroke.x, stroke.y, stroke.color, stroke.size, stroke.shape);
+                syncToVisible();
+            } else if (offCtxRef.current) {
                 drawLine(offCtxRef.current, stroke.lastX, stroke.lastY, stroke.x, stroke.y, stroke.color, stroke.size);
                 syncToVisible();
             }
         },
         drawRemoteBatch: (batch: StrokeBatch) => {
             if (offCtxRef.current) {
-                batch.strokes.forEach(s => drawLine(offCtxRef.current!, s.lastX, s.lastY, s.x, s.y, s.color, s.size));
+                batch.strokes.forEach(s => {
+                    if (s.shape) {
+                        drawShape(offCtxRef.current!, s.lastX, s.lastY, s.x, s.y, s.color, s.size, s.shape);
+                    } else {
+                        drawLine(offCtxRef.current!, s.lastX, s.lastY, s.x, s.y, s.color, s.size);
+                    }
+                });
                 syncToVisible();
             }
         },
         saveHistory,
-        undo
+        undo,
+        redo
     }));
 
+    const updateCursorPreview = (e: React.MouseEvent) => {
+        if (isAdmin || isFillMode || isEyedropper || shapeMode || !canvasRef.current) {
+            if (cursorPreview.visible) setCursorPreview(prev => ({ ...prev, visible: false }));
+            return;
+        }
+        const rect = canvasRef.current.getBoundingClientRect();
+        const displaySize = Math.max(4, brushSize * (rect.width / 1000));
+        setCursorPreview({
+            x: e.clientX - rect.left,
+            y: e.clientY - rect.top,
+            visible: true,
+            displaySize
+        });
+    };
+
+    const cursorClass = isAdmin
+        ? 'cursor-not-allowed pointer-events-none'
+        : isFillMode || isEyedropper
+        ? 'cursor-cell'
+        : shapeMode
+        ? 'cursor-crosshair'
+        : 'cursor-none';
+
     return (
-        <div className={`w-full h-full bg-white rounded-xl shadow-2xl overflow-hidden relative group ${isAdmin ? 'cursor-not-allowed pointer-events-none' : 'cursor-crosshair'}`}>
+        <div className={`w-full h-full bg-white rounded-xl overflow-hidden relative group ${cursorClass}`}>
             <canvas
                 ref={canvasRef}
                 className="w-full h-full touch-none"
                 style={{ touchAction: 'none' }}
                 onMouseDown={startDrawing}
                 onMouseUp={stopDrawing}
-                onMouseOut={stopDrawing}
-                onMouseMove={draw}
+                onMouseLeave={() => {
+                    stopDrawing();
+                    setCursorPreview(prev => ({ ...prev, visible: false }));
+                }}
+                onMouseMove={(e) => {
+                    updateCursorPreview(e);
+                    draw(e);
+                }}
                 onTouchStart={startDrawing}
                 onTouchEnd={stopDrawing}
                 onTouchMove={draw}
             />
-            {!isAdmin && (
-                <div className="absolute top-4 right-4 pointer-events-none opacity-50 group-hover:opacity-100 transition-opacity text-black font-bold">
-                    Draw Here
-                </div>
+            {!isAdmin && !isFillMode && !isEyedropper && !shapeMode && cursorPreview.visible && (
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute rounded-full border-2 border-black shadow-[0_0_0_1px_rgba(255,255,255,0.9)] -translate-x-1/2 -translate-y-1/2"
+                    style={{
+                        left: cursorPreview.x,
+                        top: cursorPreview.y,
+                        width: cursorPreview.displaySize,
+                        height: cursorPreview.displaySize,
+                        backgroundColor: isEraser ? 'rgba(255,255,255,0.85)' : `${color}55`
+                    }}
+                />
             )}
         </div>
     );
 });
 
 export default GameCanvas;
-

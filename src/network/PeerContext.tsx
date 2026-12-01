@@ -24,24 +24,22 @@ const SESSION_EXPIRY_MS = 24 * 60 * 60 * 1000;
 export const PeerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     console.log('PeerProvider rendering...');
     const [peerId, setPeerId] = useState<string>(() => {
-        // Try to restore peer ID from session storage
-        const storedId = localStorage.getItem(PEER_ID_KEY);
-        const storedTimestamp = localStorage.getItem(SESSION_TIMESTAMP_KEY);
+        // Per-tab sessionStorage prevents multiple browser tabs from sharing one Peer ID
+        const storedId = sessionStorage.getItem(PEER_ID_KEY);
+        const storedTimestamp = sessionStorage.getItem(SESSION_TIMESTAMP_KEY);
 
         if (storedId && storedTimestamp) {
             const age = Date.now() - parseInt(storedTimestamp);
             if (age < SESSION_EXPIRY_MS) {
-                console.log('Restoring peer ID from session:', storedId);
                 return storedId;
             } else {
-                // Session expired, clean up
-                localStorage.removeItem(PEER_ID_KEY);
-                localStorage.removeItem(SESSION_TIMESTAMP_KEY);
+                sessionStorage.removeItem(PEER_ID_KEY);
+                sessionStorage.removeItem(SESSION_TIMESTAMP_KEY);
             }
         }
         return '';
     });
-    const [isInitialized, setIsInitialized] = useState(() => !!peerId);
+    const [isInitialized, setIsInitialized] = useState(() => peerManager.isReady());
     const [error, setError] = useState<string | null>(null);
 
     const initialize = async () => {
@@ -49,8 +47,6 @@ export const PeerProvider: React.FC<{ children: React.ReactNode }> = ({ children
             let id: string;
 
             if (peerId) {
-                // Try to reuse existing peer ID
-                console.log('Attempting to reuse peer ID:', peerId);
                 try {
                     await peerManager.initialize(peerId);
                     id = peerId;
@@ -66,9 +62,8 @@ export const PeerProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setIsInitialized(true);
             setError(null);
 
-            // Store in session storage
-            localStorage.setItem(PEER_ID_KEY, id);
-            localStorage.setItem(SESSION_TIMESTAMP_KEY, Date.now().toString());
+            sessionStorage.setItem(PEER_ID_KEY, id);
+            sessionStorage.setItem(SESSION_TIMESTAMP_KEY, Date.now().toString());
 
             return id;
         } catch (err: unknown) {
@@ -83,18 +78,16 @@ export const PeerProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setPeerId('');
         setIsInitialized(false);
         setError(null);
-        localStorage.removeItem(PEER_ID_KEY);
-        localStorage.removeItem(SESSION_TIMESTAMP_KEY);
+        sessionStorage.removeItem(PEER_ID_KEY);
+        sessionStorage.removeItem(SESSION_TIMESTAMP_KEY);
     };
 
     // Auto-cleanup expired sessions on mount
     useEffect(() => {
-        const storedTimestamp = localStorage.getItem(SESSION_TIMESTAMP_KEY);
+        const storedTimestamp = sessionStorage.getItem(SESSION_TIMESTAMP_KEY);
         if (storedTimestamp) {
             const age = Date.now() - parseInt(storedTimestamp);
             if (age >= SESSION_EXPIRY_MS) {
-                console.log('Cleaning up expired session');
-                // Defer cleanup to avoid calling setState synchronously inside an effect
                 setTimeout(() => clearSession(), 0);
             }
         }

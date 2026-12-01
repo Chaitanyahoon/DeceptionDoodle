@@ -192,7 +192,7 @@ export class AchievementManager {
         name: 'Lightning Fast',
         description: 'Draw a correct word in under 10 seconds',
         icon: '⚡',
-        condition: 'drawTime < 10',
+        condition: 'drawTime > 0 && drawTime < 10',
         rarity: 'uncommon'
       },
       {
@@ -293,28 +293,31 @@ export class AchievementManager {
   }
 
   private evaluateCondition(condition: string, metrics: Record<string, number>): boolean {
-    // Simple condition evaluator - in production would use a strict expression parser
-    try {
-      // Only allow safe characters (digits, identifiers, whitespace, comparisons, logic, and parentheses)
-      if (!/^[\d\w\s><=!&|().]+$/.test(condition)) return false;
+    const orParts = condition.split('||').map(part => part.trim());
+    return orParts.some(orPart => {
+      const andParts = orPart.split('&&').map(part => part.trim());
+      return andParts.every(expr => this.evaluateComparison(expr, metrics));
+    });
+  }
 
-      // Replace metric names with their numeric values, using word boundaries for safety
-      let safeCondition = condition;
-      Object.entries(metrics).forEach(([key, value]) => {
-        safeCondition = safeCondition.replace(new RegExp(`\\b${key}\\b`, 'g'), String(value));
-      });
+  private evaluateComparison(expr: string, metrics: Record<string, number>): boolean {
+    const match = expr.match(/^([a-zA-Z_]\w*)\s*(>=|<=|===|!==|>|<)\s*(-?\d+(?:\.\d+)?)$/);
+    if (!match) return false;
 
-      // Prevent residual identifiers without numeric values
-      const remainingIdentifiers = safeCondition.match(/[a-zA-Z_]\w*/g);
-      if (remainingIdentifiers && remainingIdentifiers.length > 0) {
-        return false;
-      }
+    const [, key, op, rawTarget] = match;
+    if (!(key in metrics)) return false;
 
-      // Evaluate in a Function scope to avoid eval usage
-      const result = new Function(`"use strict"; return (${safeCondition});`)();
-      return Boolean(result);
-    } catch {
-      return false;
+    const left = metrics[key];
+    const right = Number(rawTarget);
+
+    switch (op) {
+      case '>=': return left >= right;
+      case '<=': return left <= right;
+      case '===': return left === right;
+      case '!==': return left !== right;
+      case '>': return left > right;
+      case '<': return left < right;
+      default: return false;
     }
   }
 }
@@ -362,7 +365,7 @@ export class DifficultyManager {
 /**
  * Category-based word selection
  */
-import { CATEGORIZED_WORDS } from '../data/words';
+import { CATEGORIZED_WORDS, DIFFICULTY_WORDS, WORD_BANK, type WordDifficulty } from '../data/words';
 
 export class WordCategoryManager {
   private categories: Map<string, string[]> = new Map();
@@ -372,22 +375,49 @@ export class WordCategoryManager {
   }
 
   private initializeCategories(): void {
-    // Load from the massive data file
     this.categories.set('Animals', CATEGORIZED_WORDS.Animals);
     this.categories.set('Objects', CATEGORIZED_WORDS.Objects);
     this.categories.set('Actions', CATEGORIZED_WORDS.Actions);
-    this.categories.set('Places', CATEGORIZED_WORDS.Nature); // Mapping Nature to Places/Nature
+    this.categories.set('Places', CATEGORIZED_WORDS.Nature);
     this.categories.set('Food', CATEGORIZED_WORDS.Food);
+    this.categories.set('Mix', WORD_BANK);
+  }
 
-    // Legacy mapping or just 'Mix'
-    const allWords = [
-      ...CATEGORIZED_WORDS.Animals,
-      ...CATEGORIZED_WORDS.Objects,
-      ...CATEGORIZED_WORDS.Actions,
-      ...CATEGORIZED_WORDS.Nature,
-      ...CATEGORIZED_WORDS.Food
-    ];
-    this.categories.set('Mix', allWords);
+  public getDifficultyPool(difficulty: WordDifficulty = 'mix'): string[] {
+    if (difficulty === 'easy' || difficulty === 'medium' || difficulty === 'hard') {
+      return DIFFICULTY_WORDS[difficulty];
+    }
+    return WORD_BANK;
+  }
+
+  /**
+   * Get unique random words filtered by difficulty tier without repeating usedSet
+   */
+  public getWordsByDifficulty(
+    difficulty: WordDifficulty = 'mix',
+    count = 3,
+    usedSet?: Set<string>
+  ): string[] {
+    const basePool = this.getDifficultyPool(difficulty);
+    let pool = usedSet && usedSet.size > 0 ? basePool.filter(w => !usedSet.has(w)) : basePool;
+
+    if (pool.length < count) {
+      pool = basePool;
+    }
+
+    const selected: string[] = [];
+    const indices = new Set<number>();
+    const safeCount = Math.min(count, pool.length);
+
+    while (selected.length < safeCount) {
+      const index = Math.floor(Math.random() * pool.length);
+      if (!indices.has(index)) {
+        indices.add(index);
+        selected.push(pool[index]);
+      }
+    }
+
+    return selected;
   }
 
   public getCategory(category: string): string[] {

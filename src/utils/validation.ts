@@ -1,6 +1,65 @@
+import type { DrawStroke, ShapeKind } from '../network/types';
+
 /**
- * Input validation utilities for game logic
+ * Input validation utilities for game logic and P2P message hardening
  */
+
+const ALLOWED_SHAPES: readonly ShapeKind[] = ['line', 'circle', 'rect', 'triangle'];
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const SAFE_AVATAR_RE = /^[a-zA-Z0-9:#_-]{1,64}$/;
+
+/**
+ * Sanitize an incoming avatarId string so arbitrary payloads cannot enter state
+ */
+export const sanitizeAvatarId = (avatarId: unknown): string => {
+    if (typeof avatarId === 'string' && SAFE_AVATAR_RE.test(avatarId)) {
+        return avatarId;
+    }
+    return 'detective';
+};
+
+/**
+ * Validate and clamp an incoming P2P DrawStroke payload
+ */
+export const validateDrawStroke = (stroke: unknown): DrawStroke | null => {
+    if (!stroke || typeof stroke !== 'object') return null;
+    const s = stroke as Record<string, unknown>;
+
+    const nums = [s.x, s.y, s.lastX, s.lastY, s.size];
+    if (nums.some(n => typeof n !== 'number' || !Number.isFinite(n))) return null;
+
+    const clampCoord = (v: number) => Math.max(-100, Math.min(1300, Math.round(v)));
+    const size = Math.max(0, Math.min(100, Number(s.size)));
+    const color = typeof s.color === 'string' && HEX_COLOR_RE.test(s.color) ? s.color : '#000000';
+    const isEraser = Boolean(s.isEraser);
+    const shape =
+        typeof s.shape === 'string' && ALLOWED_SHAPES.includes(s.shape as ShapeKind)
+            ? (s.shape as ShapeKind)
+            : undefined;
+
+    return {
+        x: clampCoord(s.x as number),
+        y: clampCoord(s.y as number),
+        lastX: clampCoord(s.lastX as number),
+        lastY: clampCoord(s.lastY as number),
+        color,
+        size,
+        isEraser,
+        ...(shape ? { shape } : {})
+    };
+};
+
+/**
+ * Validate raster image data URLs (rejects SVG/HTML data URLs and oversized payloads)
+ */
+export const validateSafeImageDataUrl = (dataUrl: unknown): boolean => {
+    if (typeof dataUrl !== 'string') return false;
+    if (dataUrl.length > 2_500_000) return false;
+    return (
+        dataUrl.startsWith('data:image/png;base64,') ||
+        dataUrl.startsWith('data:image/jpeg;base64,')
+    );
+};
 
 /**
  * Validate a word selection

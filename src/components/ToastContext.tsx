@@ -52,7 +52,7 @@ const ToastContainer: React.FC<{
     onRemove: (id: string) => void;
 }> = ({ toasts, onRemove }) => {
     return (
-        <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none">
+        <div className="fixed top-20 right-4 z-[70] flex flex-col gap-2 max-w-xs sm:max-w-sm pointer-events-none">
             <AnimatePresence>
                 {toasts.map(toast => (
                     <ToastItem
@@ -75,10 +75,10 @@ const ToastItem: React.FC<{
     onRemove: (id: string) => void;
 }> = ({ toast, onRemove }) => {
     const bgColor = {
-        success: 'bg-green-600',
-        error: 'bg-red-600',
-        info: 'bg-blue-600',
-        warning: 'bg-yellow-600'
+        success: 'bg-green-400 text-black',
+        error: 'bg-red-400 text-black',
+        info: 'bg-[#FFEB3B] text-black',
+        warning: 'bg-orange-300 text-black'
     }[toast.type];
 
     const Icon = {
@@ -93,10 +93,10 @@ const ToastItem: React.FC<{
             initial={{ opacity: 0, y: 20, x: 100 }}
             animate={{ opacity: 1, y: 0, x: 0 }}
             exit={{ opacity: 0, y: -20, x: 100 }}
-            className={`${bgColor} text-white rounded-lg p-4 shadow-lg flex items-start gap-3 pointer-events-auto`}
+            className={`${bgColor} rounded-2xl border-[3px] border-black shadow-[4px_4px_0px_#000] px-4 py-3 flex items-center gap-3 pointer-events-auto`}
         >
-            <Icon size={20} className="flex-shrink-0 mt-0.5" />
-            <p className="flex-1 text-sm font-medium">{toast.message}</p>
+            <Icon size={20} className="flex-shrink-0" />
+            <p className="flex-1 text-sm font-black">{toast.message}</p>
             <button
                 onClick={() => onRemove(toast.id)}
                 className="flex-shrink-0 hover:opacity-75 transition-opacity"

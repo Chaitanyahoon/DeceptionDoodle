@@ -1,5 +1,8 @@
+import type { WordDifficulty } from '../data/words';
+
 export type GameState = 'LOBBY' | 'STARTING' | 'WORD_SELECTION' | 'DRAWING' | 'GUESSING' | 'TURN_RESULTS' | 'RESULTS';
 export type GameMode = 'CLASSIC' | 'FAKE_ARTIST';
+export type { WordDifficulty };
 
 export interface GameContextState {
     currentState: GameState;
@@ -8,9 +11,10 @@ export interface GameContextState {
     round: number;
     // Turn Logic
     currentDrawerId?: string;
-    fakeArtistId?: string; // For Fake Artist mode
+    fakeArtistId?: string; // For Fake Artist mode (masked until TURN_RESULTS)
     wordChoices?: string[]; 
     wordToGuess?: string; 
+    roundSummary?: string; // Summary shown in TURN_RESULTS (e.g. Fake Artist reveal)
 
     // Legacy / Shared
     prompt: string; 
@@ -32,7 +36,9 @@ export const INITIAL_GAME_STATE: GameContextState = {
     drawings: [],
     settings: {
         rounds: 3,
-        drawTime: 60
+        drawTime: 60,
+        category: 'Mix',
+        difficulty: 'mix'
     },
     chatMessages: [],
     gameMode: 'CLASSIC'
@@ -59,6 +65,8 @@ export interface GameSettings {
     rounds: number;
     drawTime: number;
     gameMode?: GameMode;
+    category?: string;
+    difficulty?: WordDifficulty;
 }
 
 
@@ -76,7 +84,10 @@ export interface ChatMessage {
     timestamp: number;
 }
 
-/** Represents a single drawing stroke on canvas */
+export type DrawingTool = 'brush' | 'eraser' | 'fill' | 'line' | 'circle' | 'rect' | 'triangle' | 'eyedropper';
+export type ShapeKind = 'line' | 'circle' | 'rect' | 'triangle';
+
+/** Represents a single drawing stroke or shape on canvas */
 export interface DrawStroke {
     x: number;
     y: number;
@@ -85,6 +96,7 @@ export interface DrawStroke {
     color: string;
     size: number;
     isEraser: boolean;
+    shape?: ShapeKind;
 }
 
 /** Batched strokes for network efficiency */
@@ -92,6 +104,15 @@ export interface StrokeBatch {
     strokes: DrawStroke[];
     timestamp: number;
 }
+
+export type StrokeAction =
+    | DrawStroke
+    | { type: 'UNDO' }
+    | { type: 'REDO' }
+    | { type: 'START' }
+    | { type: 'CLEAR' }
+    | { type: 'SYNC'; dataUrl: string }
+    | { type: 'BATCH'; batch: StrokeBatch };
 
 export type ProtocolMessage =
     | { type: 'JOIN_REQUEST'; payload: { name: string; avatarId: string } }
@@ -105,15 +126,20 @@ export type ProtocolMessage =
     | { type: 'STROKE_BATCH'; payload: StrokeBatch }
     | { type: 'STROKE_START'; payload: Record<string, never> }
     | { type: 'UNDO_STROKE'; payload: Record<string, never> }
+    | { type: 'REDO_STROKE'; payload: Record<string, never> }
+    | { type: 'CLEAR_CANVAS'; payload: Record<string, never> }
+    | { type: 'CANVAS_SYNC'; payload: { dataUrl: string } }
     | { type: 'AVATAR_UPDATE'; payload: { avatarId: string } }
     | { type: 'PING'; payload: Record<string, never> }
     | { type: 'PONG'; payload: Record<string, never> };
 
 export interface CanvasRef {
     exportImage: () => string;
-    clear: () => void;
+    loadImage: (dataUrl: string) => void;
+    clear: (resetHistory?: boolean) => void;
     drawRemoteStroke: (stroke: DrawStroke) => void;
     drawRemoteBatch: (batch: StrokeBatch) => void;
     saveHistory: () => void;
     undo: () => void;
+    redo: () => void;
 }
