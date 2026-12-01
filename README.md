@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="public/logo.png" width="88" alt="Deception Doodle logo" />
+</p>
+
 # Deception Doodle
 
 A real-time P2P multiplayer drawing & social deduction game built with **React 19**, **TypeScript**, **Tailwind CSS**, and **PeerJS (WebRTC)**. No dedicated game server required—rooms run directly host-to-guest in the browser.
