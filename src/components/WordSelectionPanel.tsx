@@ -41,9 +41,9 @@ const WordSelectionPanel: React.FC<WordSelectionPanelProps> = ({ words, onSelect
                             onSelect(word);
                         }}
                         aria-label={`Choose ${word}`}
-                        className="btn-primary relative px-5 py-5 rounded-2xl shadow-[5px_5px_0px_#000] hover:brightness-105 transition-transform overflow-hidden group focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-400"
+                        className="btn-primary relative px-4 py-5 rounded-2xl shadow-[5px_5px_0px_#000] hover:brightness-105 transition-transform overflow-hidden group focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-400 flex items-center justify-center min-h-[84px]"
                     >
-                        <span className="relative z-10 text-lg sm:text-xl font-black text-black">
+                        <span className="relative z-10 text-base sm:text-lg font-black text-black leading-snug break-words">
                             {word}
                         </span>
                     </button>

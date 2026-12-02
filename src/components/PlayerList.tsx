@@ -58,12 +58,12 @@ const PlayerList = ({ players, currentDrawerId, myId }: PlayerListProps) => {
                                 <span className={`block text-sm font-bold truncate ${isMe ? 'text-indigo-600' : 'text-black'}`}>
                                     {player.name}{isMe ? ' (You)' : ''}
                                 </span>
-                                <div className="flex items-center gap-1.5">
-                                    <span className="text-xs text-gray-600 font-mono font-bold">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                    <span className="text-xs text-gray-600 font-mono font-bold whitespace-nowrap shrink-0">
                                         {player.score} pts
                                     </span>
                                     {isDrawer && (
-                                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[9px] font-black uppercase text-black bg-yellow-300 border border-black rounded-full">
+                                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[9px] font-black uppercase text-black bg-yellow-300 border border-black rounded-full shrink-0">
                                             <Pencil className="w-2.5 h-2.5" />
                                             Draw
                                         </span>

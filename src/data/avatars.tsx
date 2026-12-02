@@ -11,7 +11,11 @@ export const AVATAR_COLORS = [
     { id: 'orange', hex: '#FB923C', label: 'Orange' },
     { id: 'slate', hex: '#CBD5E1', label: 'Slate' },
     { id: 'teal', hex: '#2DD4BF', label: 'Teal' },
-    { id: 'lime', hex: '#A3E635', label: 'Lime' }
+    { id: 'lime', hex: '#A3E635', label: 'Lime' },
+    { id: 'crimson', hex: '#EF4444', label: 'Crimson' },
+    { id: 'cobalt', hex: '#2563EB', label: 'Cobalt' },
+    { id: 'gamma', hex: '#22C55E', label: 'Gamma' },
+    { id: 'obsidian', hex: '#334155', label: 'Obsidian' }
 ] as const;
 
 export const AVATAR_HATS = [
@@ -25,7 +29,15 @@ export const AVATAR_HATS = [
     'cap',
     'crown',
     'wizard',
-    'halo'
+    'halo',
+    'ironhelm',
+    'thorwing',
+    'caphelm',
+    'lokihorns',
+    'wolvie',
+    'magneto',
+    'panther',
+    'stormcrown'
 ] as const;
 
 export const AVATAR_EYES = [
@@ -36,7 +48,13 @@ export const AVATAR_EYES = [
     'monocle',
     'three',
     'starry',
-    'sus'
+    'sus',
+    'ironlights',
+    'spidey',
+    'rubyvisor',
+    'thunder',
+    'eyepatch',
+    'mysticglow'
 ] as const;
 
 export const AVATAR_GEAR = [
@@ -47,7 +65,15 @@ export const AVATAR_GEAR = [
     'star',
     'earpiece',
     'bowtie',
-    'scarf'
+    'scarf',
+    'mjolnir',
+    'vibshield',
+    'arcreactor',
+    'claws',
+    'cape',
+    'spideyweb',
+    'gauntlet',
+    'mysticring'
 ] as const;
 
 export type AvatarHat = (typeof AVATAR_HATS)[number];
@@ -65,20 +91,34 @@ export interface AvatarPreset {
     id: string;
     name: string;
     color: string;
+    image?: string;
     traits: AvatarTraits;
     component: React.ReactNode;
 }
 
-const PRESET_DEFS: Array<{ id: string; name: string; traits: AvatarTraits }> = [
-    { id: 'detective', name: 'Detective', traits: { colorIndex: 0, hat: 'deerstalker', eyes: 'sus', gear: 'none' } },
-    { id: 'secret-agent', name: 'Agent', traits: { colorIndex: 1, hat: 'none', eyes: 'shades', gear: 'earpiece' } },
-    { id: 'ninja', name: 'Ninja', traits: { colorIndex: 2, hat: 'headband', eyes: 'wink', gear: 'mask' } },
-    { id: 'bandit-raccoon', name: 'Bandit', traits: { colorIndex: 7, hat: 'beanie', eyes: 'happy', gear: 'mask' } },
-    { id: 'incognito-alien', name: 'Alien', traits: { colorIndex: 3, hat: 'antenna', eyes: 'three', gear: 'none' } },
-    { id: 'femme-fatale', name: 'Artist', traits: { colorIndex: 4, hat: 'beret', eyes: 'starry', gear: 'brush' } },
-    { id: 'villain', name: 'Villain', traits: { colorIndex: 5, hat: 'tophat', eyes: 'monocle', gear: 'mustache' } },
-    { id: 'hacker', name: 'Hacker', traits: { colorIndex: 8, hat: 'beanie', eyes: 'visor', gear: 'earpiece' } },
-    { id: 'cop', name: 'Sheriff', traits: { colorIndex: 1, hat: 'cap', eyes: 'happy', gear: 'star' } },
+const PRESET_DEFS: Array<{ id: string; name: string; image?: string; traits: AvatarTraits }> = [
+    { id: 'detective', name: 'Detective', image: '/avatars/detective.png', traits: { colorIndex: 0, hat: 'deerstalker', eyes: 'sus', gear: 'none' } },
+    // Generated 3D Hero presets (Avengers & X-Men-inspired)
+    { id: 'iron-hero', name: 'Iron Tech', image: '/avatars/hero_iron.png', traits: { colorIndex: 10, hat: 'ironhelm', eyes: 'ironlights', gear: 'arcreactor' } },
+    { id: 'thunder-god', name: 'Thunder', image: '/avatars/hero_thunder.png', traits: { colorIndex: 1, hat: 'thorwing', eyes: 'thunder', gear: 'mjolnir' } },
+    { id: 'star-captain', name: 'Captain', image: '/avatars/hero_captain.png', traits: { colorIndex: 11, hat: 'caphelm', eyes: 'happy', gear: 'vibshield' } },
+    { id: 'gamma-smash', name: 'Gamma', image: '/avatars/hero_gamma.png', traits: { colorIndex: 12, hat: 'none', eyes: 'sus', gear: 'gauntlet' } },
+    { id: 'web-slinger', name: 'Webhead', image: '/avatars/hero_web.png', traits: { colorIndex: 10, hat: 'none', eyes: 'spidey', gear: 'spideyweb' } },
+    { id: 'feral-x', name: 'Claw X', image: '/avatars/hero_claw.png', traits: { colorIndex: 0, hat: 'wolvie', eyes: 'sus', gear: 'claws' } },
+    { id: 'optic-x', name: 'Optic X', image: '/avatars/hero_optic.png', traits: { colorIndex: 11, hat: 'none', eyes: 'rubyvisor', gear: 'cape' } },
+    { id: 'panther-king', name: 'Panther', image: '/avatars/hero_panther.png', traits: { colorIndex: 13, hat: 'panther', eyes: 'ironlights', gear: 'claws' } },
+    { id: 'trickster', name: 'Trickster', image: '/avatars/hero_trickster.png', traits: { colorIndex: 12, hat: 'lokihorns', eyes: 'wink', gear: 'cape' } },
+    { id: 'mystic-sorcerer', name: 'Sorcerer', image: '/avatars/hero_sorcerer.png', traits: { colorIndex: 11, hat: 'stormcrown', eyes: 'mysticglow', gear: 'mysticring' } },
+    { id: 'magnet-master', name: 'Magnet X', image: '/avatars/hero_magnet.png', traits: { colorIndex: 10, hat: 'magneto', eyes: 'sus', gear: 'cape' } },
+    // Classic 3D mascot presets & custom combos
+    { id: 'secret-agent', name: 'Agent', image: '/avatars/agent.png', traits: { colorIndex: 1, hat: 'none', eyes: 'shades', gear: 'earpiece' } },
+    { id: 'ninja', name: 'Ninja', image: '/avatars/ninja.png', traits: { colorIndex: 2, hat: 'headband', eyes: 'wink', gear: 'mask' } },
+    { id: 'bandit-raccoon', name: 'Bandit', image: '/avatars/raccoon.png', traits: { colorIndex: 7, hat: 'beanie', eyes: 'happy', gear: 'mask' } },
+    { id: 'incognito-alien', name: 'Alien', image: '/avatars/alien.png', traits: { colorIndex: 3, hat: 'antenna', eyes: 'three', gear: 'none' } },
+    { id: 'femme-fatale', name: 'Artist', image: '/avatars/femme_fatale.png', traits: { colorIndex: 4, hat: 'beret', eyes: 'starry', gear: 'brush' } },
+    { id: 'villain', name: 'Villain', image: '/avatars/villain.png', traits: { colorIndex: 5, hat: 'tophat', eyes: 'monocle', gear: 'mustache' } },
+    { id: 'hacker', name: 'Hacker', image: '/avatars/hacker.png', traits: { colorIndex: 8, hat: 'beanie', eyes: 'visor', gear: 'earpiece' } },
+    { id: 'cop', name: 'Sheriff', image: '/avatars/cop.png', traits: { colorIndex: 1, hat: 'cap', eyes: 'happy', gear: 'star' } },
     { id: 'royal', name: 'Royalty', traits: { colorIndex: 6, hat: 'crown', eyes: 'happy', gear: 'bowtie' } },
     { id: 'mage', name: 'Wizard', traits: { colorIndex: 9, hat: 'wizard', eyes: 'starry', gear: 'scarf' } }
 ];
@@ -201,6 +241,71 @@ const renderHat = (hat: AvatarHat, accentColor: string) => {
                     strokeWidth="4.5"
                 />
             );
+        case 'ironhelm':
+            return (
+                <g stroke="#111827" strokeWidth="3.2" strokeLinejoin="round">
+                    <path d="M24 41 C24 21, 76 21, 76 41 L71 42 L64 36 L36 36 L29 42 Z" fill="#DC2626" />
+                    <path d="M35 39 L40 24 L60 24 L65 39 L58 43 L42 43 Z" fill="#FACC15" />
+                    <path d="M46 24 L54 24 L53 33 L47 33 Z" fill="#B91C1C" strokeWidth="2.2" />
+                </g>
+            );
+        case 'thorwing':
+            return (
+                <g stroke="#111827" strokeWidth="3.2" strokeLinejoin="round">
+                    <path d="M25 39 C26 19, 74 19, 75 39 Z" fill="#94A3B8" />
+                    <path d="M25 36 Q50 31 75 36" fill="none" stroke="#E2E8F0" strokeWidth="3" />
+                    <polygon points="24,35 9,15 17,28 8,28 24,39" fill="#F8FAFC" />
+                    <polygon points="76,35 91,15 83,28 92,28 76,39" fill="#F8FAFC" />
+                </g>
+            );
+        case 'caphelm':
+            return (
+                <g stroke="#111827" strokeWidth="3.2" strokeLinejoin="round">
+                    <path d="M23 41 C24 19, 76 19, 77 41 Q50 37 23 41 Z" fill="#1D4ED8" />
+                    <path d="M22 33 L15 26 L23 38 Z" fill="#FFFFFF" strokeWidth="2.4" />
+                    <path d="M78 33 L85 26 L77 38 Z" fill="#FFFFFF" strokeWidth="2.4" />
+                    <polygon points="50,24 52,29 57,29 53,32 54.5,37 50,34 45.5,37 47,32 43,29 48,29" fill="#FFFFFF" strokeWidth="2" />
+                </g>
+            );
+        case 'lokihorns':
+            return (
+                <g stroke="#111827" strokeWidth="3.2" strokeLinejoin="round">
+                    <path d="M26 37 Q50 30 74 37 L74 42 Q50 36 26 42 Z" fill="#EAB308" />
+                    <path d="M34 33 C25 22, 22 8, 32 7 C29 16, 34 25, 41 32 Z" fill="#FACC15" />
+                    <path d="M66 33 C75 22, 78 8, 68 7 C71 16, 66 25, 59 32 Z" fill="#FACC15" />
+                </g>
+            );
+        case 'wolvie':
+            return (
+                <g stroke="#111827" strokeWidth="3.2" strokeLinejoin="round">
+                    <path d="M25 38 C28 22, 72 22, 75 38 Q50 33 25 38 Z" fill="#FACC15" />
+                    <polygon points="26,39 10,16 32,33" fill="#111827" />
+                    <polygon points="74,39 90,16 68,33" fill="#111827" />
+                </g>
+            );
+        case 'magneto':
+            return (
+                <g stroke="#111827" strokeWidth="3.2" strokeLinejoin="round">
+                    <path d="M22 44 C22 17, 78 17, 78 44 L70 43 L62 34 L38 34 L30 43 Z" fill="#991B1B" />
+                    <path d="M27 39 L40 31 L60 31 L73 39" fill="none" stroke="#C084FC" strokeWidth="3.5" />
+                </g>
+            );
+        case 'panther':
+            return (
+                <g stroke="#111827" strokeWidth="3.2" strokeLinejoin="round">
+                    <polygon points="27,34 29,15 41,28" fill="#1E293B" />
+                    <polygon points="73,34 71,15 59,28" fill="#1E293B" />
+                    <path d="M24 38 C27 22, 73 22, 76 38 Q50 32 24 38 Z" fill="#1E293B" />
+                    <path d="M44 29 L50 34 L56 29" fill="none" stroke="#94A3B8" strokeWidth="2.5" strokeLinecap="round" />
+                </g>
+            );
+        case 'stormcrown':
+            return (
+                <g stroke="#111827" strokeWidth="3" strokeLinejoin="round">
+                    <path d="M22 39 C22 15, 78 15, 78 39 C68 31, 32 31, 22 39 Z" fill="#F8FAFC" />
+                    <polygon points="50,24 54,32 49,32 52,40 44,31 49,31" fill="#FACC15" strokeWidth="2" />
+                </g>
+            );
         default:
             return null;
     }
@@ -268,6 +373,56 @@ const renderEyes = (eyes: AvatarEyes) => {
                     <circle cx="38" cy="52.5" r="3" fill="#111827" stroke="none" />
                     <line x1="56" y1="49" x2="68" y2="47" />
                     <circle cx="62" cy="52.5" r="3" fill="#111827" stroke="none" />
+                </g>
+            );
+        case 'ironlights':
+            return (
+                <g stroke="#111827" strokeWidth="2.5" strokeLinejoin="round">
+                    <polygon points="30,48 45,50 43,54 31,53" fill="#38BDF8" />
+                    <polygon points="70,48 55,50 57,54 69,53" fill="#38BDF8" />
+                    <line x1="34" y1="51" x2="41" y2="51.5" stroke="#E0F2FE" strokeWidth="1.5" />
+                    <line x1="66" y1="51" x2="59" y2="51.5" stroke="#E0F2FE" strokeWidth="1.5" />
+                </g>
+            );
+        case 'spidey':
+            return (
+                <g stroke="#111827" strokeWidth="3" strokeLinejoin="round">
+                    <path d="M29 45 Q38 45 46 53 Q37 58 29 52 Z" fill="#FFFFFF" />
+                    <path d="M71 45 Q62 45 54 53 Q63 58 71 52 Z" fill="#FFFFFF" />
+                </g>
+            );
+        case 'rubyvisor':
+            return (
+                <g stroke="#111827" strokeWidth="3">
+                    <rect x="27" y="45" width="46" height="11" rx="5" fill="#EF4444" />
+                    <line x1="33" y1="49" x2="67" y2="49" stroke="#FECACA" strokeWidth="2.5" strokeLinecap="round" />
+                </g>
+            );
+        case 'thunder':
+            return (
+                <g stroke="#111827" strokeWidth="2" strokeLinejoin="round">
+                    <circle cx="38" cy="51" r="5" fill="#38BDF8" />
+                    <circle cx="62" cy="51" r="5" fill="#38BDF8" />
+                    <circle cx="38" cy="51" r="2.2" fill="#E0F2FE" stroke="none" />
+                    <circle cx="62" cy="51" r="2.2" fill="#E0F2FE" stroke="none" />
+                </g>
+            );
+        case 'eyepatch':
+            return (
+                <g>
+                    <line x1="25" y1="43" x2="47" y2="57" stroke="#111827" strokeWidth="2.8" />
+                    <ellipse cx="38" cy="50.5" rx="7.5" ry="6" fill="#111827" stroke="#111827" strokeWidth="2" />
+                    <circle cx="62" cy="51" r="4.5" fill="#111827" />
+                    <circle cx="63.5" cy="49.5" r="1.5" fill="#FFFFFF" />
+                </g>
+            );
+        case 'mysticglow':
+            return (
+                <g stroke="#111827" strokeWidth="2" strokeLinejoin="round">
+                    <ellipse cx="38" cy="51" rx="5.5" ry="4" fill="#FACC15" />
+                    <ellipse cx="62" cy="51" rx="5.5" ry="4" fill="#FACC15" />
+                    <circle cx="38" cy="51" r="1.8" fill="#FEF9C3" stroke="none" />
+                    <circle cx="62" cy="51" r="1.8" fill="#FEF9C3" stroke="none" />
                 </g>
             );
         default:
@@ -341,6 +496,75 @@ const renderGear = (gear: AvatarGear) => {
                     <rect x="57" y="80" width="10" height="14" rx="3" fill="#2563EB" />
                 </g>
             );
+        case 'mjolnir':
+            return (
+                <g transform="translate(76, 57) rotate(-18)" stroke="#111827" strokeWidth="2.6" strokeLinejoin="round">
+                    <rect x="-2" y="13" width="6" height="19" rx="2" fill="#78350F" />
+                    <rect x="-11" y="-1" width="24" height="15" rx="3" fill="#94A3B8" />
+                    <line x1="-6" y1="3" x2="8" y2="3" stroke="#E2E8F0" strokeWidth="2" />
+                </g>
+            );
+        case 'vibshield':
+            return (
+                <g transform="translate(80, 79)" stroke="#111827" strokeWidth="2.4">
+                    <circle cx="0" cy="0" r="14" fill="#EF4444" />
+                    <circle cx="0" cy="0" r="10" fill="#FFFFFF" strokeWidth="1.5" />
+                    <circle cx="0" cy="0" r="6.5" fill="#EF4444" strokeWidth="1.5" />
+                    <circle cx="0" cy="0" r="3.8" fill="#2563EB" strokeWidth="1.5" />
+                    <polygon points="0,-2.6 0.8,-0.8 2.7,-0.8 1.2,0.4 1.8,2.3 0,1.2 -1.8,2.3 -1.2,0.4 -2.7,-0.8 -0.8,-0.8" fill="#FFFFFF" stroke="none" />
+                </g>
+            );
+        case 'arcreactor':
+            return (
+                <g stroke="#111827" strokeWidth="2.5">
+                    <circle cx="50" cy="86" r="7.5" fill="#0284C7" />
+                    <circle cx="50" cy="86" r="4.2" fill="#7DD3FC" strokeWidth="1.5" />
+                    <circle cx="50" cy="86" r="1.8" fill="#F0F9FF" stroke="none" />
+                </g>
+            );
+        case 'claws':
+            return (
+                <g stroke="#111827" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <polygon points="75,65 89,52 79,68" fill="#E2E8F0" />
+                    <polygon points="78,70 94,59 81,74" fill="#E2E8F0" />
+                    <polygon points="79,76 95,68 81,80" fill="#E2E8F0" />
+                </g>
+            );
+        case 'cape':
+            return (
+                <g stroke="#111827" strokeWidth="2.8" strokeLinejoin="round">
+                    <path d="M23 76 L13 96 L32 95 L50 82 L68 95 L87 96 L77 76 Q50 84 23 76 Z" fill="#DC2626" />
+                    <circle cx="34" cy="79" r="3" fill="#FACC15" />
+                    <circle cx="66" cy="79" r="3" fill="#FACC15" />
+                </g>
+            );
+        case 'spideyweb':
+            return (
+                <g stroke="#111827" strokeWidth="2.2" strokeLinecap="round">
+                    <path d="M74 66 Q84 55 94 42" fill="none" stroke="#FFFFFF" strokeWidth="3.5" />
+                    <path d="M74 66 Q84 55 94 42" fill="none" stroke="#111827" strokeWidth="1.8" strokeDasharray="3 3" />
+                    <circle cx="50" cy="86" r="4.5" fill="#111827" />
+                    <path d="M44 83 L56 89 M44 89 L56 83" stroke="#111827" strokeWidth="2" />
+                </g>
+            );
+        case 'gauntlet':
+            return (
+                <g transform="translate(73, 66)" stroke="#111827" strokeWidth="2.4" strokeLinejoin="round">
+                    <rect x="0" y="6" width="15" height="17" rx="4" fill="#FACC15" />
+                    <circle cx="4" cy="11" r="1.6" fill="#EF4444" stroke="none" />
+                    <circle cx="8" cy="10" r="1.6" fill="#3B82F6" stroke="none" />
+                    <circle cx="12" cy="11" r="1.6" fill="#A855F7" stroke="none" />
+                    <circle cx="8" cy="16" r="2" fill="#22C55E" stroke="none" />
+                </g>
+            );
+        case 'mysticring':
+            return (
+                <g transform="translate(82, 74)">
+                    <circle cx="0" cy="0" r="11" fill="none" stroke="#F59E0B" strokeWidth="2.5" strokeDasharray="4 2" />
+                    <rect x="-6.5" y="-6.5" width="13" height="13" fill="none" stroke="#FDE047" strokeWidth="2" />
+                    <circle cx="0" cy="0" r="3" fill="#FDE047" />
+                </g>
+            );
         default:
             return null;
     }
@@ -411,8 +635,18 @@ export const AVATARS: AvatarPreset[] = PRESET_DEFS.map(def => ({
     id: def.id,
     name: def.name,
     color: AVATAR_COLORS[def.traits.colorIndex].hex,
+    image: def.image,
     traits: def.traits,
-    component: <DoodleAvatar traits={def.traits} />
+    component: def.image ? (
+        <img
+            src={def.image}
+            alt={def.name}
+            className="w-full h-full object-contain select-none pointer-events-none"
+            loading="eager"
+        />
+    ) : (
+        <DoodleAvatar traits={def.traits} />
+    )
 }));
 
 export const getAvatarById = (id: string): AvatarPreset => {

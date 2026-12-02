@@ -5,8 +5,8 @@ import {
     AVATAR_EYES,
     AVATAR_GEAR,
     AVATAR_HATS,
-    DoodleAvatar,
     encodeAvatarTraits,
+    getAvatarById,
     parseAvatarTraits,
     type AvatarTraits
 } from '../data/avatars';
@@ -31,7 +31,15 @@ const HAT_LABELS: Record<(typeof AVATAR_HATS)[number], string> = {
     cap: 'Cap',
     crown: 'Crown',
     wizard: 'Wizard',
-    halo: 'Halo'
+    halo: 'Halo',
+    ironhelm: 'Iron Helm',
+    thorwing: 'Asgard Wing',
+    caphelm: 'Star Helm',
+    lokihorns: 'Trickster',
+    wolvie: 'Feral Cowl',
+    magneto: 'Master Helm',
+    panther: 'Panther',
+    stormcrown: 'Storm Crest'
 };
 
 const EYE_LABELS: Record<(typeof AVATAR_EYES)[number], string> = {
@@ -42,7 +50,13 @@ const EYE_LABELS: Record<(typeof AVATAR_EYES)[number], string> = {
     monocle: 'Monocle',
     three: '3-Eye',
     starry: 'Starry',
-    sus: 'Sus'
+    sus: 'Sus',
+    ironlights: 'Arc Eyes',
+    spidey: 'Web Lenses',
+    rubyvisor: 'Optic Beam',
+    thunder: 'Lightning',
+    eyepatch: 'Director',
+    mysticglow: 'Cosmic'
 };
 
 const GEAR_LABELS: Record<(typeof AVATAR_GEAR)[number], string> = {
@@ -53,7 +67,15 @@ const GEAR_LABELS: Record<(typeof AVATAR_GEAR)[number], string> = {
     star: 'Badge',
     earpiece: 'Mic',
     bowtie: 'Bowtie',
-    scarf: 'Scarf'
+    scarf: 'Scarf',
+    mjolnir: 'Hammer',
+    vibshield: 'Star Shield',
+    arcreactor: 'Arc Core',
+    claws: 'Claws',
+    cape: 'Hero Cape',
+    spideyweb: 'Web Sling',
+    gauntlet: 'Gauntlet',
+    mysticring: 'Magic Ring'
 };
 
 const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSelect, compact = false }) => {
@@ -157,8 +179,8 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSele
 
                 <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-[3px] border-black flex items-center justify-center relative overflow-hidden bg-slate-50 shadow-[3px_3px_0px_#000]">
                     <div className="absolute inset-0 opacity-25" style={{ backgroundColor: colorHex }} />
-                    <div className="w-16 h-16 sm:w-20 sm:h-20 z-10">
-                        <DoodleAvatar traits={traits} />
+                    <div className="w-16 h-16 sm:w-20 sm:h-20 z-10 flex items-center justify-center">
+                        {getAvatarById(currentAvatarId).component}
                     </div>
                 </div>
 

@@ -59,9 +59,11 @@ export const fetchWordChoices = async (
                     return cleanWords.slice(0, count);
                 }
             }
+        } else {
+            console.warn(`[wordService] /api/words returned HTTP ${resp.status}; using offline fallback`);
         }
-    } catch {
-        // Offline or static-preview fallback below
+    } catch (err) {
+        console.warn('[wordService] /api/words unreachable; using offline fallback', err);
     }
 
     return sampleFallbackWords(count, excludeList);

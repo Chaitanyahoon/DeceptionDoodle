@@ -10,8 +10,8 @@ import {
   parseAvatarTraits
 } from '../data/avatars';
 import { OFFLINE_FALLBACK_WORDS } from '../data/words';
-import { DIFFICULTY_WORDS, WORD_BANK, pickWords } from '../../server/wordBank';
-import { resolveServerIceServers } from '../../server/iceServers';
+import { DIFFICULTY_WORDS, WORD_BANK, pickWords } from '../../api/words';
+import { resolveServerIceServers } from '../../api/ice-servers';
 
 describe('AchievementManager', () => {
   test('should unlock first-game achievement when gamesPlayed >= 1', () => {
@@ -68,22 +68,47 @@ describe('AchievementManager', () => {
 });
 
 describe('Server wordBank', () => {
-  test('provides 500+ total words kept separate from minimal offline client fallback', () => {
+  test('provides 500+ unique cross-tier words and keeps client fallback tiny', () => {
     expect(WORD_BANK.length).toBeGreaterThanOrEqual(500);
     expect(DIFFICULTY_WORDS.easy.length).toBeGreaterThanOrEqual(150);
     expect(DIFFICULTY_WORDS.medium.length).toBeGreaterThanOrEqual(150);
     expect(DIFFICULTY_WORDS.hard.length).toBeGreaterThanOrEqual(100);
-    expect(OFFLINE_FALLBACK_WORDS.length).toBeLessThanOrEqual(20);
+    expect(new Set(WORD_BANK.map(w => w.toLowerCase())).size).toBe(WORD_BANK.length);
+    expect(OFFLINE_FALLBACK_WORDS.length).toBeLessThanOrEqual(60);
   });
 
-  test('picks unique words by difficulty tier without repeating excluded words and resets when exhausted', () => {
+  test('picks unique words by tier, balances mix across tiers, and resets when exhausted', () => {
     const hardPick = pickWords({ difficulty: 'hard', count: 3 });
     expect(hardPick).toHaveLength(3);
     expect(new Set(hardPick).size).toBe(3);
     hardPick.forEach(w => expect(DIFFICULTY_WORDS.hard).toContain(w));
 
+    const mixPick = pickWords({ difficulty: 'mix', count: 3 });
+    expect(mixPick).toHaveLength(3);
+    expect(DIFFICULTY_WORDS.easy).toContain(mixPick[0]);
+    expect(DIFFICULTY_WORDS.medium).toContain(mixPick[1]);
+    expect(DIFFICULTY_WORDS.hard).toContain(mixPick[2]);
+
     const resetPick = pickWords({ difficulty: 'easy', count: 3, exclude: DIFFICULTY_WORDS.easy });
     expect(resetPick).toHaveLength(3);
+  });
+
+  test('tracks all dealt words across 20 consecutive turns without repeating a single prompt', () => {
+    const seen = new Set<string>();
+    const allDealt: string[] = [];
+
+    for (let turn = 0; turn < 20; turn++) {
+      const choices = pickWords({ difficulty: 'mix', count: 3, exclude: seen });
+      expect(choices).toHaveLength(3);
+      choices.forEach(w => {
+        expect(seen.has(w)).toBe(false);
+        seen.add(w);
+        allDealt.push(w);
+      });
+    }
+
+    expect(allDealt).toHaveLength(60);
+    expect(new Set(allDealt).size).toBe(60);
   });
 });
 
@@ -109,22 +134,30 @@ describe('Server ICE / TURN resolver', () => {
 });
 
 describe('Modular avatars', () => {
-  test('provides 10 colors, 10 hat styles (+none), 8 eye styles, and 7 gear items (+none)', () => {
-    expect(AVATAR_COLORS).toHaveLength(10);
-    expect(AVATAR_HATS).toHaveLength(11);
-    expect(AVATAR_EYES).toHaveLength(8);
-    expect(AVATAR_GEAR).toHaveLength(8);
+  test('provides hero + classic colors, hats, eye styles, and gear varieties', () => {
+    expect(AVATAR_COLORS).toHaveLength(14);
+    expect(AVATAR_HATS).toHaveLength(19);
+    expect(AVATAR_EYES).toHaveLength(14);
+    expect(AVATAR_GEAR).toHaveLength(16);
   });
 
-  test('encodes and parses custom traits safely', () => {
-    const encoded = encodeAvatarTraits({ colorIndex: 9, hat: 'wizard', eyes: 'sus', gear: 'scarf' });
-    expect(encoded).toBe('c:9:wizard:sus:scarf');
+  test('encodes and parses hero and custom traits safely', () => {
+    const encoded = encodeAvatarTraits({ colorIndex: 10, hat: 'thorwing', eyes: 'ironlights', gear: 'mjolnir' });
+    expect(encoded).toBe('c:10:thorwing:ironlights:mjolnir');
 
     const parsed = parseAvatarTraits(encoded);
-    expect(parsed.traits.colorIndex).toBe(9);
-    expect(parsed.traits.hat).toBe('wizard');
-    expect(parsed.traits.eyes).toBe('sus');
-    expect(parsed.traits.gear).toBe('scarf');
+    expect(parsed.traits.colorIndex).toBe(10);
+    expect(parsed.traits.hat).toBe('thorwing');
+    expect(parsed.traits.eyes).toBe('ironlights');
+    expect(parsed.traits.gear).toBe('mjolnir');
+
+    const ironPreset = getAvatarById('iron-hero');
+    expect(ironPreset.name).toBe('Iron Tech');
+    expect(ironPreset.image).toBe('/avatars/hero_iron.png');
+
+    const thorPreset = getAvatarById('thunder-god');
+    expect(thorPreset.name).toBe('Thunder');
+    expect(thorPreset.image).toBe('/avatars/hero_thunder.png');
 
     const fallback = getAvatarById('unknown-id');
     expect(fallback.id).toBe('unknown-id');

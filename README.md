@@ -78,12 +78,8 @@ src/
     └── wordService.ts        # Host-side /api/words fetcher with fallback
 
 api/
-├── ice-servers.ts            # GET /api/ice-servers (STUN + optional TURN env)
-└── words.ts                  # GET/POST /api/words (serverless word sampler)
-
-server/
-├── iceServers.ts             # TURN / Metered.ca credential resolver
-└── wordBank.ts               # Server-only 500+ Easy / Medium / Hard words
+├── ice-servers.ts            # GET /api/ice-servers (self-contained STUN/TURN resolver)
+└── words.ts                  # GET/POST /api/words (self-contained 500+ word sampler)
 ```
 
 ---

@@ -23,6 +23,21 @@ import {
 import { RateLimiter, sanitizeAvatarId, sanitizeMessage, sanitizeName, validateDrawStroke, validateGuess, validateWordSelection } from '../utils/validation';
 import { v4 as uuidv4 } from 'uuid';
 
+const RECENT_WORDS_STORAGE_KEY = 'deception-doodle-recent-words';
+const MAX_TRACKED_WORDS = 250;
+
+const loadRecentWords = (): Set<string> => {
+    try {
+        const raw = localStorage.getItem(RECENT_WORDS_STORAGE_KEY);
+        if (!raw) return new Set();
+        const parsed = JSON.parse(raw) as unknown;
+        if (!Array.isArray(parsed)) return new Set();
+        return new Set(parsed.filter((w): w is string => typeof w === 'string' && w.trim().length > 0).slice(-MAX_TRACKED_WORDS));
+    } catch {
+        return new Set();
+    }
+};
+
 export const useGameHost = (
     enabled: boolean,
     myName: string,
@@ -42,8 +57,32 @@ export const useGameHost = (
     const turnEndTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-    const usedWordsRef = useRef<Set<string>>(new Set());
+    const usedWordsRef = useRef<Set<string>>(loadRecentWords());
     const turnRequestIdRef = useRef<number>(0);
+
+    const recordUsedWords = useCallback((...words: string[]) => {
+        const set = usedWordsRef.current;
+        let changed = false;
+        for (const w of words) {
+            const clean = w.trim();
+            if (clean && !set.has(clean)) {
+                set.add(clean);
+                changed = true;
+            }
+        }
+        while (set.size > MAX_TRACKED_WORDS) {
+            const oldest = set.values().next().value;
+            if (!oldest) break;
+            set.delete(oldest);
+        }
+        if (changed) {
+            try {
+                localStorage.setItem(RECENT_WORDS_STORAGE_KEY, JSON.stringify(Array.from(set)));
+            } catch {
+                // Ignore quota/storage errors
+            }
+        }
+    }, []);
     const drawerQueueRef = useRef<string[]>([]);
     const currentRoundRef = useRef(1);
     const votesRef = useRef<Map<string, string>>(new Map());
@@ -334,7 +373,7 @@ export const useGameHost = (
 
     const handleWordSelection = useCallback((playerId: string, word: string) => {
         if (!validateWordSelection(word)) return;
-        usedWordsRef.current.add(word);
+        recordUsedWords(word);
         turnSettledRef.current = false;
         clearAllCanvases();
 
@@ -369,7 +408,7 @@ export const useGameHost = (
 
         const drawTime = stateRef.current.settings.drawTime;
         startTimer(drawTime, drawTime, word);
-    }, [clearAllCanvases, startTimer]);
+    }, [clearAllCanvases, recordUsedWords, startTimer]);
 
     const handleWordSelectionRef = useRef(handleWordSelection);
     useEffect(() => {
@@ -450,7 +489,7 @@ export const useGameHost = (
                         return;
                     }
                     const word = words[Math.floor(Math.random() * words.length)] || 'Apple';
-                    usedWordsRef.current.add(word);
+                    recordUsedWords(word);
 
                     const connectedIds = stateRef.current.players
                         .filter(p => p.isConnected !== false)
@@ -527,6 +566,8 @@ export const useGameHost = (
             if (turnRequestIdRef.current !== reqId || stateRef.current.currentState === 'LOBBY') {
                 return;
             }
+            // Mark all 3 offered choices used immediately so unpicked words don't bounce to the next player
+            recordUsedWords(...words);
 
             setGameState(prev => ({
                 ...prev,
@@ -555,7 +596,7 @@ export const useGameHost = (
 
             startTimer(30, 30);
         });
-    }, [clearAllCanvases, startTimer]);
+    }, [clearAllCanvases, recordUsedWords, startTimer]);
 
     const startNextTurnRef = useRef(startNextTurn);
     useEffect(() => {
