@@ -199,23 +199,42 @@ const renderHat = (hat: AvatarHat, uid: string) => {
     switch (hat) {
         case 'ironhelm':
             return (
-                <g stroke="#111827" strokeWidth="2.8" strokeLinejoin="round">
-                    {/* Mechanical ear pods */}
-                    <rect x="21" y="44" width="5.5" height="12" rx="2.5" fill={`url(#${uid}-imGold)`} />
-                    <rect x="73.5" y="44" width="5.5" height="12" rx="2.5" fill={`url(#${uid}-imGold)`} />
-                    {/* Crimson helmet shell (top & cheek armor) */}
-                    <path d="M24 52 C24 20, 76 20, 76 52 L73 63 C71 69, 62 73, 50 73 C38 73, 29 69, 27 63 Z" fill={`url(#${uid}-imRed)`} />
-                    {/* Sculpted Gold Mark-VII Faceplate with crisp trapezoidal eye cutouts */}
+                <g stroke="#111827" strokeWidth="2.6" strokeLinejoin="round">
+                    {/* Armored crimson-steel neck gorget bridging helmet smoothly to chestplate */}
+                    <path d="M35 69 Q50 75 65 69 L64 78 Q50 82 36 78 Z" fill="#7F1D1D" strokeWidth="2.2" />
+
+                    {/* Swept metallic temple ear-guards */}
+                    <polygon points="19.5,44 24,38 25,60 20.5,56" fill={`url(#${uid}-imRed)`} />
+                    <polygon points="80.5,44 76,38 75,60 79.5,56" fill={`url(#${uid}-imRed)`} />
+                    <line x1="22" y1="45" x2="22" y2="55" stroke="#CBD5E1" strokeWidth="1.7" strokeLinecap="round" />
+                    <line x1="78" y1="45" x2="78" y2="55" stroke="#CBD5E1" strokeWidth="1.7" strokeLinecap="round" />
+
+                    {/* Generous sculpted crimson Mark-VII helmet dome (clear 11px crown above brow) */}
                     <path
-                        fillRule="evenodd"
-                        fill={`url(#${uid}-imGold)`}
-                        d="M32 45 L34 25 L45 25 L47 34 L53 34 L55 25 L66 25 L68 45 L65 65 L58 72 L42 72 L35 65 Z M34 46 L46 49 L44 53 L34 51 Z M66 46 L54 49 L56 53 L66 51 Z"
+                        fill={`url(#${uid}-imRed)`}
+                        d="M23 48 C23 13, 77 13, 77 48 L74 63 C71 71, 61 74.5, 50 74.5 C39 74.5, 29 71, 26 63 Z"
                     />
-                    {/* Crisp faceplate cheek contour & horizontal neutral jaw vent */}
-                    <path d="M35 58 L41 62 L59 62 L65 58" fill="none" stroke="#92400E" strokeWidth="1.6" strokeLinecap="round" />
-                    <line x1="44" y1="67" x2="56" y2="67" stroke="#111827" strokeWidth="2.2" strokeLinecap="round" />
-                    {/* Specular helmet highlight */}
-                    <path d="M36 28 Q50 24 64 28" fill="none" stroke="#FEF9C3" strokeWidth="1.8" strokeOpacity="0.65" strokeLinecap="round" />
+
+                    {/* Sculpted diamond-tapered champagne-gold faceplate */}
+                    <path
+                        fill={`url(#${uid}-imGold)`}
+                        strokeWidth="2.1"
+                        d="M35 28 Q40 24.5 45.5 27 L47.5 34 L52.5 34 L54.5 27 Q60 24.5 65 28 L69 43 L65 53.5 L59 57.5 L57 68 L52.5 71.5 L47.5 71.5 L43 68 L41 57.5 L35 53.5 L31 43 Z"
+                    />
+
+                    {/* Recessed dark titanium eye sockets cleanly behind Arc Eyes */}
+                    <polygon points="32.5,44.5 46.5,48 45,54 33.5,51.5" fill="#0F172A" stroke="#111827" strokeWidth="1.8" />
+                    <polygon points="67.5,44.5 53.5,48 55,54 66.5,51.5" fill="#0F172A" stroke="#111827" strokeWidth="1.8" />
+
+                    {/* Subtle armor plane bevels & clean horizontal Tony Stark jaw vent */}
+                    <path d="M32.5 43 L46.5 47 M67.5 43 L53.5 47" fill="none" stroke="#92400E" strokeWidth="1.6" strokeLinecap="round" />
+                    <path d="M40.5 58 L44 61.5 M59.5 58 L56 61.5" fill="none" stroke="#B45309" strokeWidth="1.4" strokeLinecap="round" />
+                    <line x1="43" y1="64.5" x2="57" y2="64.5" stroke="#111827" strokeWidth="2.2" strokeLinecap="round" />
+                    <line x1="45" y1="68.8" x2="55" y2="68.8" stroke="#92400E" strokeWidth="1.4" strokeLinecap="round" />
+
+                    {/* Glossy highlights neatly inside crimson dome & center gold brow */}
+                    <path d="M35 25.5 Q45 23 55 24" fill="none" stroke="#FFFFFF" strokeWidth="1.9" strokeOpacity="0.5" strokeLinecap="round" />
+                    <path d="M48 45 L52 45 L51 55 L49 55 Z" fill="#FEF9C3" fillOpacity="0.45" stroke="none" />
                 </g>
             );
         case 'thorwing':
@@ -394,11 +413,11 @@ const renderEyes = (eyes: AvatarEyes) => {
             );
         case 'ironlights':
             return (
-                <g stroke="#0284C7" strokeWidth="1.5" strokeLinejoin="round">
-                    <polygon points="33,46 46,49 44,53 33,51.5" fill="#38BDF8" />
-                    <polygon points="67,46 54,49 56,53 67,51.5" fill="#38BDF8" />
-                    <polygon points="35,47.5 44,49.5 43,51.5 35,50.5" fill="#E0F2FE" stroke="none" />
-                    <polygon points="65,47.5 56,49.5 57,51.5 65,50.5" fill="#E0F2FE" stroke="none" />
+                <g stroke="#0284C7" strokeWidth="1.2" strokeLinejoin="round">
+                    <polygon points="32.5,44.5 46.5,48 45,54 33.5,51.5" fill="#38BDF8" />
+                    <polygon points="67.5,44.5 53.5,48 55,54 66.5,51.5" fill="#38BDF8" />
+                    <polygon points="34.5,46.2 44.5,48.8 43.8,52.2 35,50.5" fill="#FFFFFF" stroke="none" />
+                    <polygon points="65.5,46.2 55.5,48.8 56.2,52.2 65,50.5" fill="#FFFFFF" stroke="none" />
                 </g>
             );
         case 'spidey':
@@ -496,10 +515,17 @@ const renderGear = (gear: AvatarGear, uid: string) => {
             );
         case 'arcreactor':
             return (
-                <g stroke="#111827" strokeWidth="2.2">
-                    <circle cx="50" cy="86" r="9.5" fill="#1E293B" />
-                    <circle cx="50" cy="86" r="6.8" fill="#0284C7" strokeWidth="1.4" />
-                    <polygon points="45.5,83.5 54.5,83.5 50,91" fill="#E0F2FE" stroke="#38BDF8" strokeWidth="1.2" />
+                <g stroke="#111827" strokeWidth="2.3" strokeLinejoin="round">
+                    {/* Heroic broad Mark-VII armored shoulder pauldrons & chestplate */}
+                    <path d="M13 99 L17 78 L34 73 L50 77 L66 73 L83 78 L87 99 Z" fill={`url(#${uid}-imRed)`} />
+                    {/* Sculpted gold shoulder trim & torso armor ribbing */}
+                    <polygon points="21,80 39,81 36,89 19,88" fill={`url(#${uid}-imGold)`} strokeWidth="1.8" />
+                    <polygon points="79,80 61,81 64,89 81,88" fill={`url(#${uid}-imGold)`} strokeWidth="1.8" />
+                    <path d="M35 89 L42 98 M65 89 L58 98" fill="none" stroke="#7F1D1D" strokeWidth="2" strokeLinecap="round" />
+                    {/* Titanium bezel & glowing hexagonal/triangular Arc Reactor */}
+                    <circle cx="50" cy="87" r="9.5" fill="#1E293B" />
+                    <circle cx="50" cy="87" r="7" fill="#0284C7" stroke="#38BDF8" strokeWidth="1.5" />
+                    <polygon points="45,84.2 55,84.2 50,92" fill="#FFFFFF" stroke="#BAE6FD" strokeWidth="1.2" />
                 </g>
             );
         case 'claws':
@@ -659,17 +685,19 @@ export const DoodleAvatar: React.FC<{ traits: AvatarTraits }> = ({ traits }) => 
                 </>
             )}
 
-            {/* Unified Chibi Hero Head */}
-            <rect
-                x="25"
-                y="26"
-                width="50"
-                height="47"
-                rx="22"
-                fill={headFill}
-                stroke="#111827"
-                strokeWidth="3.8"
-            />
+            {/* Unified Chibi Hero Head (omitted for full sculpted Iron Man helmet shell) */}
+            {traits.hat !== 'ironhelm' && (
+                <rect
+                    x="25"
+                    y="26"
+                    width="50"
+                    height="47"
+                    rx="22"
+                    fill={headFill}
+                    stroke="#111827"
+                    strokeWidth="3.8"
+                />
+            )}
 
             {/* Soft Top-Left Highlight (unmasked heads) */}
             {!FULL_MASK_HATS.has(traits.hat) && (
@@ -703,8 +731,17 @@ export const DoodleAvatar: React.FC<{ traits: AvatarTraits }> = ({ traits }) => 
             )}
 
             {renderMaskBase(traits.hat, uid)}
-            {renderEyes(traits.eyes)}
-            {renderHat(traits.hat, uid)}
+            {traits.hat === 'ironhelm' ? (
+                <>
+                    {renderHat(traits.hat, uid)}
+                    {renderEyes(traits.eyes)}
+                </>
+            ) : (
+                <>
+                    {renderEyes(traits.eyes)}
+                    {renderHat(traits.hat, uid)}
+                </>
+            )}
             {renderGear(traits.gear, uid)}
         </svg>
     );
