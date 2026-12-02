@@ -7,7 +7,8 @@ import {
   AVATAR_HATS,
   encodeAvatarTraits,
   getAvatarById,
-  parseAvatarTraits
+  parseAvatarTraits,
+  randomizeAvatarTraits
 } from '../data/avatars';
 import { OFFLINE_FALLBACK_WORDS } from '../data/words';
 import { DIFFICULTY_WORDS, WORD_BANK, pickWords } from '../../api/words';
@@ -174,5 +175,24 @@ describe('Modular avatars', () => {
     const fallback = getAvatarById('unknown-id');
     expect(fallback.id).toBe('unknown-id');
     expect(fallback.name).toBe('Default Hero');
+  });
+
+  test('smart randomizer always generates compatible non-overlapping hero combos', () => {
+    const blockedForIronHelm = new Set(['shades', 'visor', 'rubyvisor', 'eyepatch']);
+    const blockedForCowls = new Set(['shades', 'eyepatch']);
+    const cowls = new Set(['batcowl', 'opticcowl', 'magneto', 'caphelm', 'spideymask', 'panther']);
+
+    for (let i = 0; i < 100; i += 1) {
+      const rolled = randomizeAvatarTraits();
+      expect(AVATAR_COLORS[rolled.colorIndex]).toBeDefined();
+      expect(rolled.hat).not.toBe('none');
+      expect(rolled.gear).not.toBe('none');
+      if (rolled.hat === 'ironhelm') {
+        expect(blockedForIronHelm.has(rolled.eyes)).toBe(false);
+      }
+      if (cowls.has(rolled.hat)) {
+        expect(blockedForCowls.has(rolled.eyes)).toBe(false);
+      }
+    }
   });
 });

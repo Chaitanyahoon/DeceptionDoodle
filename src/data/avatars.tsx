@@ -121,6 +121,51 @@ const COVERED_EAR_HATS: ReadonlySet<AvatarHat> = new Set([
     'magneto'
 ]);
 
+const CHEEK_COWL_HATS: ReadonlySet<AvatarHat> = new Set([
+    'batcowl',
+    'opticcowl',
+    'magneto',
+    'caphelm',
+    'spideymask',
+    'panther'
+]);
+const HELMET_SOCKET_EYES: readonly AvatarEyes[] = [
+    'happy',
+    'wink',
+    'sus',
+    'ironlights',
+    'spidey',
+    'thunder',
+    'mysticglow',
+    'heatvision'
+];
+
+const pickRandom = <T,>(items: readonly T[]): T =>
+    items[Math.floor(Math.random() * items.length)];
+
+/**
+ * Generate a cohesive, non-overlapping random superhero trait combination.
+ */
+export const randomizeAvatarTraits = (current?: AvatarTraits): AvatarTraits => {
+    const hatPool = AVATAR_HATS.filter(h => h !== 'none' && (!current || h !== current.hat));
+    const hat = pickRandom(hatPool.length > 0 ? hatPool : AVATAR_HATS.filter(h => h !== 'none'));
+    const eyesPool =
+        hat === 'ironhelm'
+            ? HELMET_SOCKET_EYES
+            : CHEEK_COWL_HATS.has(hat)
+              ? AVATAR_EYES.filter(e => e !== 'shades' && e !== 'eyepatch')
+              : AVATAR_EYES;
+    const gearPool = AVATAR_GEAR.filter(g => g !== 'none' && (!current || g !== current.gear));
+    const gear = pickRandom(gearPool.length > 0 ? gearPool : AVATAR_GEAR.filter(g => g !== 'none'));
+
+    return {
+        colorIndex: Math.floor(Math.random() * AVATAR_COLORS.length),
+        hat,
+        eyes: pickRandom(eyesPool),
+        gear
+    };
+};
+
 /**
  * Encode modular avatar traits into a compact string safe for P2P syncing.
  */
@@ -249,9 +294,9 @@ const renderHat = (hat: AvatarHat, uid: string) => {
         case 'thorwing':
             return (
                 <g stroke="#111827" strokeWidth="2.6" strokeLinejoin="round">
-                    {/* Layered golden Asgardian hair locks framing face & temples */}
-                    <path d="M25 38 Q16 54 22 68 L28 65 Q25 53 29 40 Z" fill={`url(#${uid}-imGold)`} />
-                    <path d="M75 38 Q84 54 78 68 L72 65 Q75 53 71 40 Z" fill={`url(#${uid}-imGold)`} />
+                    {/* Layered golden Asgardian hair locks tucked cleanly along jawline */}
+                    <path d="M25 39 Q19 51 23 61 L27 59 Q25 50 28 40 Z" fill={`url(#${uid}-imGold)`} />
+                    <path d="M75 39 Q81 51 77 61 L73 59 Q75 50 72 40 Z" fill={`url(#${uid}-imGold)`} />
                     {/* Brushed steel Asgardian dome */}
                     <path d="M23.5 41 C24.5 16, 75.5 16, 76.5 41 Q50 35 23.5 41 Z" fill={`url(#${uid}-uruSteel)`} />
                     {/* Sculpted Nordic nose-crest & winged brow band */}
@@ -307,9 +352,9 @@ const renderHat = (hat: AvatarHat, uid: string) => {
         case 'lokihorns':
             return (
                 <g stroke="#111827" strokeWidth="2.6" strokeLinejoin="round">
-                    {/* Flowing Asgardian raven hair framing face */}
-                    <path d="M23.5 44 Q17 58 24 69 L29 61 L28 41 Z" fill="#0F172A" />
-                    <path d="M76.5 44 Q83 58 76 69 L71 61 L72 41 Z" fill="#0F172A" />
+                    {/* Flowing Asgardian raven hair tucked cleanly above collar line */}
+                    <path d="M23.5 43 Q19 52 24 61 L27 57 L27 41 Z" fill="#0F172A" />
+                    <path d="M76.5 43 Q81 52 76 61 L73 57 L73 41 Z" fill="#0F172A" />
                     <path d="M25 40 Q38 33 50 38 Q62 33 75 40 L74 33 Q50 26 26 33 Z" fill="#0F172A" />
                     {/* Sculpted bronze-gold Asgardian helmet crown & towering beveled horns */}
                     <path d="M25 36 Q50 27.5 75 36 L75 41 Q58 34.5 50 41.5 Q42 34.5 25 41 Z" fill={`url(#${uid}-imGold)`} />
@@ -340,9 +385,9 @@ const renderHat = (hat: AvatarHat, uid: string) => {
         case 'magneto':
             return (
                 <g stroke="#111827" strokeWidth="2.6" strokeLinejoin="round">
-                    {/* Shoulder-length silver-white hair + geometric burgundy/violet Magneto helmet & cheekbone guards */}
-                    <path d="M24 52 Q17 62 24 72 L29 66 Z" fill="#E2E8F0" />
-                    <path d="M76 52 Q83 62 76 72 L71 66 Z" fill="#E2E8F0" />
+                    {/* Silver-white temple locks tucked cleanly beneath helmet + burgundy/violet Magneto helmet */}
+                    <path d="M24 52 Q19.5 58.5 24.5 64 L28.5 60 Z" fill="#E2E8F0" />
+                    <path d="M76 52 Q80.5 58.5 75.5 64 L71.5 60 Z" fill="#E2E8F0" />
                     <path
                         d="M22.5 59 C21.5 16, 78.5 16, 77.5 59 L70 58 L65 44 L54 39 L50 47 L46 39 L35 44 L30 58 Z"
                         fill={`url(#${uid}-imRed)`}
@@ -522,13 +567,16 @@ const renderEyes = (eyes: AvatarEyes) => {
 };
 
 const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
+    const tint = (canonicalHex: string, canonicalFill: string) =>
+        suitColor === canonicalHex ? canonicalFill : suitColor;
+
     switch (gear) {
         case 'mjolnir':
             return (
                 <g>
-                    {/* Broad Asgardian crimson cape & dark slate chest armor with 6 silver discs */}
+                    {/* Broad Asgardian crimson cape & chest armor with 6 silver discs */}
                     <g stroke="#111827" strokeWidth="2.3" strokeLinejoin="round">
-                        <path d="M13 99 L17 78 L34 73 L50 76 L66 73 L83 78 L87 99 Z" fill={`url(#${uid}-batDark)`} />
+                        <path d="M13 99 L17 78 L34 73 L50 76 L66 73 L83 78 L87 99 Z" fill={tint('#334155', `url(#${uid}-batDark)`)} />
                         <path d="M13 99 L15 79 L27 75 L23 99 Z" fill={`url(#${uid}-imRed)`} />
                         <path d="M87 99 L85 79 L73 75 L77 99 Z" fill={`url(#${uid}-imRed)`} />
                         <circle cx="31" cy="79" r="4.2" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.8" />
@@ -538,8 +586,8 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
                         <circle cx="42" cy="96" r="3" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.5" />
                         <circle cx="58" cy="96" r="3" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.5" />
                     </g>
-                    {/* Chunky beveled Mjolnir */}
-                    <g transform="translate(80, 62) rotate(-18)" stroke="#111827" strokeWidth="2.5" strokeLinejoin="round">
+                    {/* Chunky beveled Mjolnir + external electric spark clear of helmet wings */}
+                    <g transform="translate(82, 66) rotate(-12)" stroke="#111827" strokeWidth="2.5" strokeLinejoin="round">
                         <path d="M0 32 Q-5 39 1 39 Q6 39 2 32" fill="none" stroke="#78350F" strokeWidth="2.3" />
                         <rect x="-3" y="13" width="6.5" height="20" rx="2" fill="#78350F" />
                         <line x1="-3" y1="19" x2="3.5" y2="19" stroke="#451A03" strokeWidth="1.8" />
@@ -548,15 +596,17 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
                         <polygon points="-13,-3 13,-3 16,1 16,12 13,16 -13,16 -16,12 -16,1" fill={`url(#${uid}-uruSteel)`} />
                         <polygon points="-11,-1 11,-1 13,2 -13,2" fill="#F1F5F9" stroke="none" opacity="0.85" />
                         <path d="M-5 8 L5 8 M0 4 L0 12" stroke="#38BDF8" strokeWidth="1.8" strokeLinecap="round" />
+                        <path d="M12 -6 L17 -10 L14 -4 L19 -6" fill="none" stroke="#38BDF8" strokeWidth="1.7" strokeLinecap="round" />
                     </g>
                 </g>
             );
         case 'vibshield':
             return (
                 <g>
-                    {/* Iconic Captain America cobalt chest armor, white star & red-white stripes */}
+                    {/* Tactical chest armor, subtle scale detail, white star & stripes */}
                     <g stroke="#111827" strokeWidth="2.3" strokeLinejoin="round">
-                        <path d="M14 99 L18 78 L35 73 L50 76 L65 73 L82 78 L86 99 Z" fill={`url(#${uid}-capBlue)`} />
+                        <path d="M14 99 L18 78 L35 73 L50 76 L65 73 L82 78 L86 99 Z" fill={tint('#2563EB', `url(#${uid}-capBlue)`)} />
+                        <path d="M37 81 L42 84 L47 81 M53 81 L58 84 L63 81" fill="none" stroke="#111827" strokeOpacity="0.35" strokeWidth="1.6" strokeLinecap="round" />
                         {/* Patriotic red & white abdominal stripes */}
                         <path d="M35 91 H65 V99 H35 Z" fill="#FFFFFF" strokeWidth="1.6" />
                         <rect x="40" y="91" width="5" height="8" fill="#DC2626" stroke="none" />
@@ -576,7 +626,7 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
                         <circle cx="0" cy="0" r="8.5" fill="#DC2626" strokeWidth="1.4" />
                         <circle cx="0" cy="0" r="5" fill="#1D4ED8" strokeWidth="1.4" />
                         <polygon points="0,-3.8 1.1,-1.2 3.8,-1.2 1.6,0.5 2.4,3.2 0,1.6 -2.4,3.2 -1.6,0.5 -3.8,-1.2 -1.1,-1.2" fill="#FFFFFF" stroke="none" />
-                        <path d="M-11 -9 Q0 -15 11 -9" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeOpacity="0.45" strokeLinecap="round" />
+                        <path d="M-11 -9 Q0 -15 11 -9" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeOpacity="0.5" strokeLinecap="round" />
                     </g>
                 </g>
             );
@@ -584,11 +634,11 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
             return (
                 <g stroke="#111827" strokeWidth="2.3" strokeLinejoin="round">
                     {/* Heroic broad Mark-VII armored shoulder pauldrons & chestplate */}
-                    <path d="M13 99 L17 78 L34 73 L50 77 L66 73 L83 78 L87 99 Z" fill={`url(#${uid}-imRed)`} />
+                    <path d="M13 99 L17 78 L34 73 L50 77 L66 73 L83 78 L87 99 Z" fill={tint('#EF4444', `url(#${uid}-imRed)`)} />
                     {/* Sculpted gold shoulder trim & torso armor ribbing */}
                     <polygon points="21,80 39,81 36,89 19,88" fill={`url(#${uid}-imGold)`} strokeWidth="1.8" />
                     <polygon points="79,80 61,81 64,89 81,88" fill={`url(#${uid}-imGold)`} strokeWidth="1.8" />
-                    <path d="M35 89 L42 98 M65 89 L58 98" fill="none" stroke="#7F1D1D" strokeWidth="2" strokeLinecap="round" />
+                    <path d="M35 89 L42 98 M65 89 L58 98" fill="none" stroke="#111827" strokeOpacity="0.4" strokeWidth="2" strokeLinecap="round" />
                     {/* Titanium bezel & glowing hexagonal/triangular Arc Reactor */}
                     <circle cx="50" cy="87" r="9.5" fill="#1E293B" />
                     <circle cx="50" cy="87" r="7" fill="#0284C7" stroke="#38BDF8" strokeWidth="1.5" />
@@ -598,33 +648,36 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
         case 'claws':
             return (
                 <g>
-                    {/* Wolverine iconic yellow/blue/tiger-stripe chest armor & red-X waist accent */}
+                    {/* Wolverine-style armored chest, blue pauldrons & bold black comic tiger stripes */}
                     <g stroke="#111827" strokeWidth="2.3" strokeLinejoin="round">
-                        <path d="M13 99 L17 78 L34 73 L50 76 L66 73 L83 78 L87 99 Z" fill={`url(#${uid}-imGold)`} />
+                        <path d="M13 99 L17 78 L34 73 L50 76 L66 73 L83 78 L87 99 Z" fill={tint('#FCD34D', `url(#${uid}-imGold)`)} />
                         <path d="M13 99 L17 78 L28 74 L25 99 Z" fill={`url(#${uid}-capBlue)`} />
                         <path d="M87 99 L83 78 L72 74 L75 99 Z" fill={`url(#${uid}-capBlue)`} />
-                        {/* Bold black comic tiger stripes */}
                         <polygon points="27,82 40,86 26,88" fill="#111827" stroke="none" />
                         <polygon points="73,82 60,86 74,88" fill="#111827" stroke="none" />
                         <rect x="35" y="95" width="30" height="4" fill="#DC2626" strokeWidth="1.6" />
                     </g>
-                    {/* Clenched glove fist & long gleaming 3-blade Adamantium claws */}
+                    {/* Clenched glove fist & gleaming 3-blade Adamantium claws strictly clear of face/wings */}
                     <g stroke="#111827" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <polygon points="72,66 93,41 79,68" fill={`url(#${uid}-uruSteel)`} />
-                        <polygon points="76,71 97,49 82,74" fill={`url(#${uid}-uruSteel)`} />
-                        <polygon points="78,77 98,58 83,80" fill={`url(#${uid}-uruSteel)`} />
-                        <rect x="70" y="65" width="11" height="14" rx="4" fill="#1D4ED8" strokeWidth="2.2" />
+                        <polygon points="73,68 94,54 79,71" fill={`url(#${uid}-uruSteel)`} />
+                        <polygon points="76,74 97,61 81,77" fill={`url(#${uid}-uruSteel)`} />
+                        <polygon points="78,79 97,69 82,82" fill={`url(#${uid}-uruSteel)`} />
+                        <line x1="77" y1="65" x2="92" y2="56" stroke="#FFFFFF" strokeWidth="1.1" strokeOpacity="0.85" />
+                        <line x1="80" y1="71" x2="95" y2="62" stroke="#FFFFFF" strokeWidth="1.1" strokeOpacity="0.85" />
+                        <line x1="82" y1="76" x2="95" y2="70" stroke="#FFFFFF" strokeWidth="1.1" strokeOpacity="0.85" />
+                        <rect x="70" y="68" width="11" height="14" rx="4" fill="#1D4ED8" strokeWidth="2.2" />
+                        <line x1="73" y1="69" x2="73" y2="74" stroke="#0F172A" strokeWidth="1.5" />
+                        <line x1="77" y1="69" x2="77" y2="74" stroke="#0F172A" strokeWidth="1.5" />
                     </g>
                 </g>
             );
         case 'vibranium':
             return (
                 <g>
-                    {/* Black Panther obsidian Vibranium armor + bold chrome claw-tooth necklace + kinetic claws */}
+                    {/* Black Panther Vibranium armor + bold chrome claw-tooth necklace + kinetic claws */}
                     <g stroke="#111827" strokeWidth="2.3" strokeLinejoin="round">
-                        <path d="M13 99 L17 78 L34 73 L50 76 L66 73 L83 78 L87 99 Z" fill={`url(#${uid}-batDark)`} />
+                        <path d="M13 99 L17 78 L34 73 L50 76 L66 73 L83 78 L87 99 Z" fill={tint('#334155', `url(#${uid}-batDark)`)} />
                         <path d="M30 76 Q50 85 70 76" fill="none" stroke="#C084FC" strokeWidth="2.2" strokeOpacity="0.9" />
-                        {/* Bold metallic chrome Wakandan claw-tooth necklace */}
                         <polygon points="34,75 37.5,83.5 41,76.5" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.5" />
                         <polygon points="41.5,77.5 44.5,86 47.5,78.5" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.5" />
                         <polygon points="48,79 50,88 52,79" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.5" />
@@ -632,17 +685,19 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
                         <polygon points="59,76.5 62.5,83.5 66,75" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.5" />
                     </g>
                     <g stroke="#111827" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <polygon points="73,65 92,45 78,68" fill={`url(#${uid}-uruSteel)`} />
-                        <polygon points="76,71 96,54 81,75" fill={`url(#${uid}-uruSteel)`} />
-                        <polygon points="78,77 97,65 82,81" fill={`url(#${uid}-uruSteel)`} />
+                        <polygon points="73,68 94,54 79,71" fill={`url(#${uid}-uruSteel)`} />
+                        <polygon points="76,74 97,61 81,77" fill={`url(#${uid}-uruSteel)`} />
+                        <polygon points="78,79 97,69 82,82" fill={`url(#${uid}-uruSteel)`} />
+                        <line x1="78" y1="65" x2="92" y2="56" stroke="#C084FC" strokeWidth="1.1" strokeOpacity="0.9" />
+                        <line x1="81" y1="71" x2="95" y2="62" stroke="#C084FC" strokeWidth="1.1" strokeOpacity="0.9" />
                     </g>
                 </g>
             );
         case 'xstrap':
             return (
                 <g stroke="#111827" strokeWidth="2.3" strokeLinejoin="round">
-                    {/* 90s Cyclops Royal Blue X-suit with bold double-bordered gold bandolier, pouch belt & (X) badge */}
-                    <path d="M14 99 L18 78 L34 73 L50 76 L66 73 L82 78 L86 99 Z" fill={`url(#${uid}-capBlue)`} />
+                    {/* X-suit chest armor with bold double-bordered gold bandolier, pouch belt & (X) badge */}
+                    <path d="M14 99 L18 78 L34 73 L50 76 L66 73 L82 78 L86 99 Z" fill={tint('#2563EB', `url(#${uid}-capBlue)`)} />
                     <path d="M24 76 L58 99 H69 L32 74 Z" fill={`url(#${uid}-imGold)`} strokeWidth="1.8" />
                     <rect x="28" y="94" width="44" height="5" fill={`url(#${uid}-imGold)`} strokeWidth="1.8" />
                     <circle cx="50" cy="87" r="6.5" fill="#DC2626" stroke="#FACC15" strokeWidth="2.1" />
@@ -652,11 +707,11 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
         case 'cape':
             return (
                 <g stroke="#111827" strokeWidth="2.3" strokeLinejoin="round">
-                    {/* Regal armored hero tunic + gold V-plates + dramatic high-collared cape */}
+                    {/* Regal armored hero tunic + gold V-plates + shoulder cape clear of hair locks */}
                     <path d="M12 99 L15 78 L34 73 L50 76 L66 73 L85 78 L88 99 Z" fill={suitColor} />
                     <path d="M35 74 L50 85 L65 74 L59 88 L50 93 L41 88 Z" fill={`url(#${uid}-imGold)`} strokeWidth="1.7" />
-                    <path d="M11 99 L14 72 Q25 63 35 73 L24 99 Z" fill={`url(#${uid}-imRed)`} />
-                    <path d="M89 99 L86 72 Q75 63 65 73 L76 99 Z" fill={`url(#${uid}-imRed)`} />
+                    <path d="M11 99 L14 73 Q25 66 35 73 L24 99 Z" fill={`url(#${uid}-imRed)`} />
+                    <path d="M89 99 L86 73 Q75 66 65 73 L76 99 Z" fill={`url(#${uid}-imRed)`} />
                     <circle cx="30" cy="77.5" r="3.8" fill={`url(#${uid}-imGold)`} />
                     <circle cx="70" cy="77.5" r="3.8" fill={`url(#${uid}-imGold)`} />
                 </g>
@@ -664,64 +719,67 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
         case 'spideyweb':
             return (
                 <g>
-                    {/* Iconic Red-and-Cobalt Spider-Man chest suit with subtle web yoke & bold spider */}
+                    {/* Spider-suit chest armor with dynamic suit-colored center yoke & bold spider */}
                     <g stroke="#111827" strokeWidth="2.3" strokeLinejoin="round">
                         <path d="M14 99 L18 78 L34 73 L50 76 L66 73 L82 78 L86 99 Z" fill={`url(#${uid}-capBlue)`} />
-                        <polygon points="33,74 50,76 67,74 61,99 39,99" fill={`url(#${uid}-imRed)`} />
-                        {/* Subtle chest web lines */}
+                        <polygon points="33,74 50,76 67,74 61,99 39,99" fill={tint('#EF4444', `url(#${uid}-imRed)`)} />
                         <path d="M37 82 Q50 79 63 82 M40 91 Q50 88 60 91" fill="none" stroke="#111827" strokeWidth="1.1" strokeOpacity="0.45" />
-                        {/* Bold 8-legged chest spider emblem */}
                         <ellipse cx="50" cy="86.5" rx="3.2" ry="4.5" fill="#111827" stroke="none" />
                         <path d="M43 80 L47.5 84.5 M41 84.5 L47 86 M42 89 L47.5 87.5 M44 93 L48 89 M57 80 L52.5 84.5 M59 84.5 L53 86 M58 89 L52.5 87.5 M56 93 L52 89" stroke="#111827" strokeWidth="1.7" strokeLinecap="round" />
                     </g>
-                    {/* Thwipping gloved hand & fanned radial spider-web spray */}
+                    {/* Thwipping gloved hand & fanned radial spider-web spray strictly clear of head/wings */}
                     <g strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M81 66 L93 41 M81 66 L97 52 M81 66 L96 63" fill="none" stroke="#111827" strokeWidth="3.8" />
-                        <path d="M81 66 L93 41 M81 66 L97 52 M81 66 L96 63" fill="none" stroke="#FFFFFF" strokeWidth="2.1" />
-                        <path d="M86 55 Q90 58 91 64 M89 48 Q94 52 95 58" fill="none" stroke="#FFFFFF" strokeWidth="1.6" />
-                        <circle cx="80" cy="68" r="5" fill={`url(#${uid}-imRed)`} stroke="#111827" strokeWidth="2.1" />
+                        <path d="M82 69 L96 55 M82 69 L98 63 M82 69 L97 71" fill="none" stroke="#111827" strokeWidth="3.6" />
+                        <path d="M82 69 L96 55 M82 69 L98 63 M82 69 L97 71" fill="none" stroke="#FFFFFF" strokeWidth="2" />
+                        <path d="M87 63 Q91 64.5 91.5 69.5 M91 59 Q95 61 95.5 67 M94 56 Q97 59 97 63" fill="none" stroke="#FFFFFF" strokeWidth="1.4" />
+                        <path
+                            d="M75 76 L75 70 L78 63.5 L80 68.5 L83 68.5 L85 63.5 L87 70 L84 77 Z"
+                            fill={tint('#EF4444', `url(#${uid}-imRed)`)}
+                            stroke="#111827"
+                            strokeWidth="2"
+                        />
                     </g>
                 </g>
             );
         case 'gauntlet':
             return (
                 <g>
-                    {/* Massive Gamma muscular shoulders + torn purple trim */}
+                    {/* Massive muscular shoulders + torn purple trim */}
                     <g stroke="#111827" strokeWidth="2.4" strokeLinejoin="round">
-                        <path d="M12 99 L16 77 L33 72 L50 75 L67 72 L84 77 L88 99 Z" fill="#22C55E" />
-                        <path d="M35 84 Q43 88 50 84 Q57 88 65 84" fill="none" stroke="#15803D" strokeWidth="2.2" strokeLinecap="round" />
+                        <path d="M12 99 L16 77 L33 72 L50 75 L67 72 L84 77 L88 99 Z" fill={suitColor} />
+                        <path d="M35 84 Q43 88 50 84 Q57 88 65 84" fill="none" stroke="#111827" strokeOpacity="0.4" strokeWidth="2.2" strokeLinecap="round" />
                         <polygon points="24,99 30,93 38,99 45,94 55,94 62,99 70,93 76,99" fill="#7E22CE" strokeWidth="1.8" />
                     </g>
-                    {/* Big Green Hulk Smash Fist punching forward with impact burst lines */}
-                    <g transform="translate(73, 62)" stroke="#111827" strokeWidth="2.4" strokeLinejoin="round">
-                        {/* Cartoon smash shockwaves */}
-                        <path d="M21 5 L26 2 M22 12 L27 12 M20 19 L25 22" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
-                        {/* Muscular green forearm cuff & massive fist */}
-                        <rect x="-1" y="7" width="19" height="16" rx="5.5" fill="#22C55E" />
-                        {/* Sculpted knuckle dividers & clenched thumb */}
-                        <path d="M4 7 V14 M8.5 7 V14 M13 7 V14" stroke="#14532D" strokeWidth="1.9" strokeLinecap="round" />
-                        <rect x="-3" y="13" width="9" height="7" rx="3" fill="#16A34A" strokeWidth="2" />
+                    {/* Big Hero Smash Fist punching forward with forearm & impact burst lines */}
+                    <g transform="translate(72, 64)" stroke="#111827" strokeWidth="2.4" strokeLinejoin="round">
+                        <path d="M22 4 L27 1 M23 12 L28 12 M21 20 L26 23" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
+                        <rect x="-2" y="16" width="11" height="11" rx="3" fill={suitColor} strokeWidth="2" />
+                        <rect x="-1" y="6" width="20" height="16" rx="5.5" fill={suitColor} />
+                        <path d="M4.5 6 V13.5 M9.5 6 V13.5 M14.5 6 V13.5" stroke="#111827" strokeOpacity="0.55" strokeWidth="1.9" strokeLinecap="round" />
+                        <rect x="-3" y="12.5" width="9.5" height="7" rx="3" fill={suitColor} strokeWidth="2" />
                     </g>
                 </g>
             );
         case 'mysticring':
             return (
                 <g>
-                    {/* Indigo Sanctum tunic, towering gold-bordered Cloak of Levitation high collar & Eye of Agamotto */}
+                    {/* Sanctum tunic, gold-bordered Cloak collar strictly clear of hair & Eye of Agamotto */}
                     <g stroke="#111827" strokeWidth="2.3" strokeLinejoin="round">
-                        <path d="M14 99 L18 78 L34 73 L50 76 L66 73 L82 78 L86 99 Z" fill="#1E3A8A" />
+                        <path d="M14 99 L18 78 L34 73 L50 76 L66 73 L82 78 L86 99 Z" fill={tint('#2563EB', '#1E3A8A')} />
                         <path d="M34 74 L50 83 L66 74" fill="none" stroke="#3B82F6" strokeWidth="2.5" strokeLinecap="round" />
                         <path
-                            d="M12 99 L14 68 Q26 57 38 71 L50 78 L62 71 Q74 57 86 68 L88 99 L77 99 L73 79 L50 83 L27 79 L23 99 Z"
+                            d="M12 99 L14 70 Q26 63 38 72 L50 78 L62 72 Q74 63 86 70 L88 99 L77 99 L73 79 L50 83 L27 79 L23 99 Z"
                             fill={`url(#${uid}-imRed)`}
                         />
-                        <path d="M14 68 Q26 57 38 71 M86 68 Q74 57 62 71" fill="none" stroke={`url(#${uid}-imGold)`} strokeWidth="2" strokeLinecap="round" />
+                        <path d="M14 70 Q26 63 38 72 M86 70 Q74 63 62 72" fill="none" stroke={`url(#${uid}-imGold)`} strokeWidth="2" strokeLinecap="round" />
+                        <circle cx="36" cy="77" r="2.2" fill={`url(#${uid}-imGold)`} strokeWidth="1.2" />
+                        <circle cx="64" cy="77" r="2.2" fill={`url(#${uid}-imGold)`} strokeWidth="1.2" />
                         <circle cx="50" cy="87.5" r="6" fill={`url(#${uid}-imGold)`} strokeWidth="2" />
                         <ellipse cx="50" cy="87.5" rx="2.8" ry="1.6" fill="#22C55E" strokeWidth="1" />
                     </g>
-                    {/* Crisp glowing 8-point Eldritch Mandala held higher clear of shoulders */}
-                    <g transform="translate(83, 60)">
-                        <circle cx="0" cy="0" r="11.5" fill="#FACC15" fillOpacity="0.22" stroke="#F59E0B" strokeWidth="2" />
+                    {/* Glowing 8-point Eldritch Mandala positioned strictly clear of face & side locks */}
+                    <g transform="translate(84.5, 70) scale(0.88)">
+                        <circle cx="0" cy="0" r="11.5" fill="#FACC15" fillOpacity="0.24" stroke="#F59E0B" strokeWidth="2" />
                         <rect x="-7" y="-7" width="14" height="14" fill="none" stroke="#FEF08A" strokeWidth="1.8" />
                         <rect x="-7" y="-7" width="14" height="14" transform="rotate(45)" fill="none" stroke="#F59E0B" strokeWidth="1.8" />
                         <circle cx="0" cy="0" r="3" fill="#FFFFFF" />
@@ -731,34 +789,36 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
         case 'bow':
             return (
                 <g>
-                    {/* Violet-obsidian Hawkeye tactical vest, 3 fletched quiver arrows & silver arrowhead strap */}
+                    {/* Tactical archer vest, shoulder quiver arrows clear of side locks & silver chest strap */}
                     <g stroke="#111827" strokeWidth="2.2" strokeLinejoin="round">
-                        <polygon points="15,75 11,64 19,67" fill="#EF4444" strokeWidth="1.5" />
-                        <polygon points="21,74 19,62 26,66" fill="#A855F7" strokeWidth="1.5" />
-                        <polygon points="27,73 27,63 32,68" fill="#38BDF8" strokeWidth="1.5" />
-                        <path d="M14 99 L18 78 L34 73 L50 76 L66 73 L82 78 L86 99 Z" fill="#312E81" />
+                        <polygon points="14,77 10,67 18,70" fill="#EF4444" strokeWidth="1.5" />
+                        <polygon points="20,76 18,66 25,69" fill="#A855F7" strokeWidth="1.5" />
+                        <polygon points="26,75 26,67 31,71" fill="#38BDF8" strokeWidth="1.5" />
+                        <path d="M14 99 L18 78 L34 73 L50 76 L66 73 L82 78 L86 99 Z" fill={tint('#A78BFA', '#312E81')} />
                         <line x1="28" y1="74" x2="66" y2="99" stroke="#7C3AED" strokeWidth="5" strokeLinecap="round" />
                         <polygon points="47,83 54,86.5 47,90" fill="#F1F5F9" stroke="#111827" strokeWidth="1.5" />
                     </g>
                     <g stroke="#111827" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M77 48 Q98 70 77 93" fill="none" stroke="#7C3AED" strokeWidth="4.4" />
-                        <line x1="77" y1="48" x2="77" y2="93" stroke="#E5E7EB" strokeWidth="1.6" />
-                        <line x1="68" y1="70.5" x2="94" y2="70.5" stroke="#CBD5E1" strokeWidth="2.6" />
-                        <polygon points="90,67 98,70.5 90,74" fill="#F8FAFC" />
+                        <path d="M78 55 Q98 74 78 93" fill="none" stroke="#7C3AED" strokeWidth="4.4" />
+                        <line x1="78" y1="55" x2="78" y2="93" stroke="#E5E7EB" strokeWidth="1.6" />
+                        <line x1="69" y1="74" x2="94" y2="74" stroke="#CBD5E1" strokeWidth="2.6" />
+                        <polygon points="90,70.5 98,74 90,77.5" fill="#F8FAFC" />
                     </g>
                 </g>
             );
         case 'batarang':
             return (
-                <g transform="translate(81, 72) rotate(-20)" stroke="#111827" strokeWidth="2.2" strokeLinejoin="round">
-                    <path d="M-15,-3 Q-7,-8 0,-2 Q7,-8 15,-3 Q9,2 3.5,0.5 L0,6 L-3.5,0.5 Q-9,2 -15,-3 Z" fill={`url(#${uid}-batDark)`} />
+                <g transform="translate(81, 73) rotate(-18)" stroke="#111827" strokeWidth="2.2" strokeLinejoin="round">
+                    <path d="M-14,8 Q-8,11 -2,9" fill="none" stroke="#94A3B8" strokeWidth="1.8" strokeLinecap="round" />
+                    <path d="M-16,-3 Q-7,-9 0,-2 Q7,-9 16,-3 Q10,2 3.5,0.5 L0,6.5 L-3.5,0.5 Q-10,2 -16,-3 Z" fill={`url(#${uid}-batDark)`} />
+                    <path d="M-11,-3.5 Q-5,-5.5 0,-1.5 Q5,-5.5 11,-3.5" fill="none" stroke="#94A3B8" strokeWidth="1.2" strokeLinecap="round" />
                 </g>
             );
         case 'batcrest':
             return (
                 <g stroke="#111827" strokeWidth="2.3" strokeLinejoin="round">
-                    {/* Classic steel-grey Kevlar armor contrasted against pitch-black scalloped bat cape & gold utility belt */}
-                    <path d="M13 99 L17 77 L34 73 L50 76 L66 73 L83 77 L87 99 Z" fill="#475569" />
+                    {/* Kevlar armor contrasted against pitch-black scalloped bat cape & gold utility belt */}
+                    <path d="M13 99 L17 77 L34 73 L50 76 L66 73 L83 77 L87 99 Z" fill={tint('#334155', '#475569')} />
                     <path d="M12 99 L15 76 L29 73 L24 99 Z" fill="#0F172A" />
                     <path d="M88 99 L85 76 L71 73 L76 99 Z" fill="#0F172A" />
                     <path d="M35 76 L50 81 L65 76" fill="none" stroke="#0F172A" strokeWidth="2.4" strokeLinecap="round" />
@@ -772,8 +832,8 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
         case 'supercrest':
             return (
                 <g stroke="#111827" strokeWidth="2.3" strokeLinejoin="round">
-                    {/* Flowing crimson cape draped over broad royal-cobalt Superman armor + iconic S-shield */}
-                    <path d="M12 99 L16 77 L34 73 L50 76 L66 73 L84 77 L88 99 Z" fill={`url(#${uid}-capBlue)`} />
+                    {/* Flowing crimson cape draped over Superman armor + iconic S-shield */}
+                    <path d="M12 99 L16 77 L34 73 L50 76 L66 73 L84 77 L88 99 Z" fill={tint('#2563EB', `url(#${uid}-capBlue)`)} />
                     <path d="M11 99 L14 75 Q24 71 33 74 L24 99 Z" fill={`url(#${uid}-imRed)`} />
                     <path d="M89 99 L86 75 Q76 71 67 74 L76 99 Z" fill={`url(#${uid}-imRed)`} />
                     <circle cx="31" cy="76.5" r="2.2" fill={`url(#${uid}-imGold)`} strokeWidth="1.2" />
@@ -791,6 +851,44 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
     }
 };
 
+const renderMouth = (hat: AvatarHat) => {
+    if (FULL_MASK_HATS.has(hat)) return null;
+
+    if (hat === 'stormcrown') {
+        return (
+            <g stroke="#111827" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M42 61 Q46 58.5 50 60.5 Q54 58.5 58 61" fill="none" strokeWidth="2.3" />
+                <path d="M44 63 Q50 65.5 56 63" fill="none" strokeWidth="2" />
+                <polygon points="47,66.5 53,66.5 50,72.5" fill="#1E293B" strokeWidth="1.6" />
+            </g>
+        );
+    }
+
+    if (hat === 'hulkhair' || hat === 'wolvie') {
+        return (
+            <g stroke="#111827" strokeLinejoin="round">
+                <rect x="42" y="59.5" width="16" height="5.5" rx="2.2" fill="#FFFFFF" strokeWidth="2" />
+                <line x1="46" y1="60" x2="46" y2="64.5" strokeWidth="1.3" />
+                <line x1="50" y1="60" x2="50" y2="64.5" strokeWidth="1.3" />
+                <line x1="54" y1="60" x2="54" y2="64.5" strokeWidth="1.3" />
+            </g>
+        );
+    }
+
+    if (hat === 'batcowl' || hat === 'magneto' || hat === 'opticcowl') {
+        return <path d="M44 63 Q50 61.5 56 62.5" fill="none" stroke="#111827" strokeWidth="2.8" strokeLinecap="round" />;
+    }
+
+    return (
+        <g>
+            {hat === 'thorwing' && (
+                <polygon points="45.5,67 54.5,67 50,72.5" fill="#CA8A04" stroke="#111827" strokeWidth="1.4" strokeLinejoin="round" />
+            )}
+            <path d="M43 61 Q50 66 57 61" fill="none" stroke="#111827" strokeWidth="3" strokeLinecap="round" />
+        </g>
+    );
+};
+
 export const DoodleAvatar: React.FC<{ traits: AvatarTraits }> = ({ traits }) => {
     const uid = useId().replace(/:/g, '');
     const suitColor = AVATAR_COLORS[traits.colorIndex]?.hex || AVATAR_COLORS[0].hex;
@@ -806,7 +904,6 @@ export const DoodleAvatar: React.FC<{ traits: AvatarTraits }> = ({ traits }) => 
 
     const headFill = getHeadFill();
     const showEars = !COVERED_EAR_HATS.has(traits.hat);
-    const showHumanMouth = !FULL_MASK_HATS.has(traits.hat);
     const showCheeks = traits.hat === 'none';
 
     return (
@@ -841,16 +938,20 @@ export const DoodleAvatar: React.FC<{ traits: AvatarTraits }> = ({ traits }) => 
                 </linearGradient>
             </defs>
 
-            {/* Heroic Suit Bust / Shoulders */}
+            {/* Heroic Suit Bust / Shoulders with clean athletic collar & belt detail for Default Hero */}
             <path
-                d="M19 99 C19 73, 81 73, 81 99 Z"
+                d="M17 99 C17 73, 83 73, 83 99 Z"
                 fill={suitColor}
                 stroke="#111827"
                 strokeWidth="3.8"
                 strokeLinecap="round"
                 strokeLinejoin="round"
             />
-            <path d="M35 76 L50 83 L65 76" fill="none" stroke="#111827" strokeWidth="2.2" strokeOpacity="0.35" strokeLinecap="round" />
+            <path d="M35 76 L50 83 L65 76" fill="none" stroke="#111827" strokeWidth="2.2" strokeOpacity="0.38" strokeLinecap="round" />
+            {traits.gear === 'none' && (
+                <path d="M29 94 H71" fill="none" stroke="#111827" strokeWidth="2.2" strokeOpacity="0.28" strokeLinecap="round" />
+            )}
+            <path d="M39 73 Q50 77.5 61 73" fill="none" stroke="#111827" strokeWidth="2.8" strokeOpacity="0.22" strokeLinecap="round" />
 
             {/* Ears (only when not covered by cowl/helmet) */}
             {showEars && (
@@ -894,32 +995,7 @@ export const DoodleAvatar: React.FC<{ traits: AvatarTraits }> = ({ traits }) => 
                 </>
             )}
 
-            {/* Facial expression: Doctor Strange Van Dyke goatee, stoic jaw for Batman/Magneto/Cyclops, smile otherwise */}
-            {showHumanMouth && traits.hat === 'stormcrown' && (
-                <g stroke="#111827" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M42 61 Q46 58.5 50 60.5 Q54 58.5 58 61" fill="none" strokeWidth="2.3" />
-                    <path d="M44 63 Q50 65.5 56 63" fill="none" strokeWidth="2" />
-                    <polygon points="47,66.5 53,66.5 50,72.5" fill="#1E293B" strokeWidth="1.6" />
-                </g>
-            )}
-            {showHumanMouth && traits.hat !== 'stormcrown' && (traits.hat === 'batcowl' || traits.hat === 'magneto' || traits.hat === 'opticcowl') && (
-                <path
-                    d="M44 63 Q50 61.5 56 62.5"
-                    fill="none"
-                    stroke="#111827"
-                    strokeWidth="2.8"
-                    strokeLinecap="round"
-                />
-            )}
-            {showHumanMouth && traits.hat !== 'stormcrown' && traits.hat !== 'batcowl' && traits.hat !== 'magneto' && traits.hat !== 'opticcowl' && (
-                <path
-                    d="M43 61 Q50 66 57 61"
-                    fill="none"
-                    stroke="#111827"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                />
-            )}
+            {renderMouth(traits.hat)}
 
             {renderMaskBase(traits.hat, uid)}
             {traits.hat === 'ironhelm' ? (

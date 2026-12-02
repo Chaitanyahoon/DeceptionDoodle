@@ -9,6 +9,7 @@ import {
     encodeAvatarTraits,
     getAvatarById,
     parseAvatarTraits,
+    randomizeAvatarTraits,
     type AvatarTraits
 } from '../data/avatars';
 import { ChevronLeft, ChevronRight, Shuffle } from 'lucide-react';
@@ -106,13 +107,7 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSele
     };
 
     const randomize = () => {
-        const nextTraits: AvatarTraits = {
-            colorIndex: Math.floor(Math.random() * AVATAR_COLORS.length),
-            hat: AVATAR_HATS[Math.floor(Math.random() * AVATAR_HATS.length)],
-            eyes: AVATAR_EYES[Math.floor(Math.random() * AVATAR_EYES.length)],
-            gear: AVATAR_GEAR[Math.floor(Math.random() * AVATAR_GEAR.length)]
-        };
-        onSelect(encodeAvatarTraits(nextTraits));
+        onSelect(encodeAvatarTraits(randomizeAvatarTraits(traits)));
     };
 
     const handleKey = (e: React.KeyboardEvent) => {
