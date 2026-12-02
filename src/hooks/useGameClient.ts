@@ -227,6 +227,13 @@ export const useGameClient = (
     };
 
     const changeAvatar = (avatarId: string) => {
+        const myId = peerManager.myId;
+        if (myId) {
+            setGameState(prev => ({
+                ...prev,
+                players: prev.players.map(p => (p.id === myId ? { ...p, avatarId } : p))
+            }));
+        }
         if (hostId) {
             peerManager.send(hostId, { type: 'AVATAR_UPDATE', payload: { avatarId } });
         }

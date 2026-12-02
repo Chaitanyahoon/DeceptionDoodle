@@ -15,7 +15,7 @@ export const sanitizeAvatarId = (avatarId: unknown): string => {
     if (typeof avatarId === 'string' && SAFE_AVATAR_RE.test(avatarId)) {
         return avatarId;
     }
-    return 'detective';
+    return 'default-hero';
 };
 
 /**

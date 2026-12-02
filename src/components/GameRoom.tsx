@@ -64,15 +64,24 @@ const GameRoom = () => {
                 console.warn('Failed to parse room session:', e);
             }
         }
+        let savedAvatar = 'default-hero';
+        try {
+            savedAvatar = localStorage.getItem('deception-doodle-player-avatar') || 'default-hero';
+        } catch {
+            savedAvatar = 'default-hero';
+        }
         return {
             playerName: location.state?.playerName || 'Anonymous',
-            avatarId: location.state?.avatarId || 'detective',
+            avatarId: location.state?.avatarId || savedAvatar,
             settings: location.state?.settings
         };
     }, [roomId, location.state?.playerName, location.state?.avatarId, location.state?.settings]);
 
     const playerName = sessionData.playerName;
-    const avatarId = sessionData.avatarId;
+    const [avatarId, setAvatarId] = useState<string>(sessionData.avatarId);
+    useEffect(() => {
+        setAvatarId(sessionData.avatarId);
+    }, [sessionData.avatarId]);
     const settings = sessionData.settings;
 
     const { peerId, isInitialized, initialize, clearSession } = usePeer();
@@ -321,6 +330,7 @@ const GameRoom = () => {
     };
 
     const handleAvatarChange = (newId: string) => {
+        setAvatarId(newId);
         try {
             localStorage.setItem('deception-doodle-player-avatar', newId);
             const stored = sessionStorage.getItem(ROOM_SESSION_KEY);

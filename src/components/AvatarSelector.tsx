@@ -5,6 +5,7 @@ import {
     AVATAR_EYES,
     AVATAR_GEAR,
     AVATAR_HATS,
+    DoodleAvatar,
     encodeAvatarTraits,
     getAvatarById,
     parseAvatarTraits,
@@ -22,24 +23,17 @@ type SelectorMode = 'preset' | 'color' | 'hat' | 'eyes' | 'gear';
 
 const HAT_LABELS: Record<(typeof AVATAR_HATS)[number], string> = {
     none: 'None',
-    deerstalker: 'Detective',
-    headband: 'Ninja',
-    beanie: 'Beanie',
-    beret: 'Beret',
-    antenna: 'Antenna',
-    tophat: 'Top Hat',
-    cap: 'Cap',
-    crown: 'Crown',
-    wizard: 'Wizard',
-    halo: 'Halo',
-    ironhelm: 'Iron Helm',
-    thorwing: 'Asgard Wing',
-    caphelm: 'Star Helm',
+    ironhelm: 'Iron Faceplate',
+    thorwing: 'Thor Wings',
+    caphelm: 'Cap Helmet',
     lokihorns: 'Trickster',
     wolvie: 'Feral Cowl',
     magneto: 'Master Helm',
     panther: 'Panther',
-    stormcrown: 'Storm Crest'
+    stormcrown: 'Storm Crest',
+    hulkhair: 'Gamma Hair',
+    batcowl: 'Bat Cowl',
+    supercurl: 'Hero Curl'
 };
 
 const EYE_LABELS: Record<(typeof AVATAR_EYES)[number], string> = {
@@ -47,35 +41,30 @@ const EYE_LABELS: Record<(typeof AVATAR_EYES)[number], string> = {
     shades: 'Shades',
     wink: 'Wink',
     visor: 'Visor',
-    monocle: 'Monocle',
-    three: '3-Eye',
-    starry: 'Starry',
     sus: 'Sus',
     ironlights: 'Arc Eyes',
     spidey: 'Web Lenses',
     rubyvisor: 'Optic Beam',
     thunder: 'Lightning',
     eyepatch: 'Director',
-    mysticglow: 'Cosmic'
+    mysticglow: 'Cosmic',
+    heatvision: 'Heat Vision'
 };
 
 const GEAR_LABELS: Record<(typeof AVATAR_GEAR)[number], string> = {
     none: 'None',
-    mask: 'Mask',
-    mustache: 'Stache',
-    brush: 'Brush',
-    star: 'Badge',
-    earpiece: 'Mic',
-    bowtie: 'Bowtie',
-    scarf: 'Scarf',
-    mjolnir: 'Hammer',
-    vibshield: 'Star Shield',
+    mjolnir: 'Thor Hammer',
+    vibshield: 'Cap Shield',
     arcreactor: 'Arc Core',
     claws: 'Claws',
     cape: 'Hero Cape',
     spideyweb: 'Web Sling',
     gauntlet: 'Gauntlet',
-    mysticring: 'Magic Ring'
+    mysticring: 'Magic Ring',
+    bow: 'Power Bow',
+    batarang: 'Batarang',
+    batcrest: 'Bat Emblem',
+    supercrest: 'S-Emblem'
 };
 
 const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSelect, compact = false }) => {
@@ -180,7 +169,7 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSele
                 <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-[3px] border-black flex items-center justify-center relative overflow-hidden bg-slate-50 shadow-[3px_3px_0px_#000]">
                     <div className="absolute inset-0 opacity-25" style={{ backgroundColor: colorHex }} />
                     <div className="w-16 h-16 sm:w-20 sm:h-20 z-10 flex items-center justify-center">
-                        {getAvatarById(currentAvatarId).component}
+                        {mode === 'preset' ? getAvatarById(currentAvatarId).component : <DoodleAvatar traits={traits} />}
                     </div>
                 </div>
 
@@ -195,29 +184,49 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSele
             </div>
 
             {!compact && (
-                <div className="grid grid-cols-5 gap-1.5 w-full pt-1" role="tablist" aria-label="Select attribute to cycle">
-                    {([
-                        { id: 'preset', label: 'Base' },
-                        { id: 'color', label: 'Color' },
-                        { id: 'hat', label: 'Hat' },
-                        { id: 'eyes', label: 'Eyes' },
-                        { id: 'gear', label: 'Gear' }
-                    ] as const).map(item => (
-                        <button
-                            key={item.id}
-                            type="button"
-                            role="tab"
-                            aria-selected={mode === item.id}
-                            onClick={() => setMode(item.id)}
-                            className={`py-1.5 px-1 text-[11px] font-black uppercase rounded-xl border-2 border-black transition-all ${
-                                mode === item.id
-                                    ? 'bg-[#FFEB3B] text-black shadow-[2px_2px_0px_#000]'
-                                    : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
-                            }`}
-                        >
-                            {item.label}
-                        </button>
-                    ))}
+                <div className="w-full space-y-2 pt-1">
+                    <div className="grid grid-cols-5 gap-1.5 w-full" role="tablist" aria-label="Select attribute to cycle">
+                        {([
+                            { id: 'preset', label: 'Base' },
+                            { id: 'color', label: 'Color' },
+                            { id: 'hat', label: 'Hat' },
+                            { id: 'eyes', label: 'Eyes' },
+                            { id: 'gear', label: 'Gear' }
+                        ] as const).map(item => (
+                            <button
+                                key={item.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={mode === item.id}
+                                onClick={() => setMode(item.id)}
+                                className={`py-1.5 px-1 text-[11px] font-black uppercase rounded-xl border-2 border-black transition-all ${
+                                    mode === item.id
+                                        ? 'bg-[#FFEB3B] text-black shadow-[2px_2px_0px_#000]'
+                                        : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
+                                }`}
+                            >
+                                {item.label}
+                            </button>
+                        ))}
+                    </div>
+
+                    {mode === 'color' && (
+                        <div className="flex flex-wrap justify-center gap-1.5 pt-0.5" aria-label="Color swatches">
+                            {AVATAR_COLORS.map((c, idx) => (
+                                <button
+                                    key={c.id}
+                                    type="button"
+                                    title={c.label}
+                                    aria-label={`Color ${c.label}`}
+                                    onClick={() => onSelect(encodeAvatarTraits({ ...traits, colorIndex: idx }))}
+                                    className={`w-6 h-6 rounded-full border-2 border-black transition-transform ${
+                                        traits.colorIndex === idx ? 'scale-110 ring-2 ring-black' : 'hover:scale-105'
+                                    }`}
+                                    style={{ backgroundColor: c.hex }}
+                                />
+                            ))}
+                        </div>
+                    )}
                 </div>
             )}
         </div>

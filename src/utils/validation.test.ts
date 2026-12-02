@@ -36,8 +36,8 @@ describe('validation utilities', () => {
     });
 
     test('hardens P2P avatarId, DrawStroke, and raster image URLs', () => {
-        expect(sanitizeAvatarId('c:4:beret:wink:brush')).toBe('c:4:beret:wink:brush');
-        expect(sanitizeAvatarId('<script>alert(1)</script>')).toBe('detective');
+        expect(sanitizeAvatarId('c:10:ironhelm:ironlights:arcreactor')).toBe('c:10:ironhelm:ironlights:arcreactor');
+        expect(sanitizeAvatarId('<script>alert(1)</script>')).toBe('default-hero');
 
         const clamped = validateDrawStroke({
             x: 99999,
