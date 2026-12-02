@@ -136,7 +136,7 @@ describe('Server ICE / TURN resolver', () => {
 describe('Modular avatars', () => {
   test('provides hero colors, hats, eye styles, and gear varieties', () => {
     expect(AVATAR_COLORS).toHaveLength(14);
-    expect(AVATAR_HATS).toHaveLength(12);
+    expect(AVATAR_HATS).toHaveLength(14);
     expect(AVATAR_EYES).toHaveLength(12);
     expect(AVATAR_GEAR).toHaveLength(13);
   });

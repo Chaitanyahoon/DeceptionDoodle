@@ -26,14 +26,16 @@ const HAT_LABELS: Record<(typeof AVATAR_HATS)[number], string> = {
     ironhelm: 'Iron Faceplate',
     thorwing: 'Thor Wings',
     caphelm: 'Cap Helmet',
+    spideymask: 'Web Mask',
     lokihorns: 'Trickster',
     wolvie: 'Feral Cowl',
     magneto: 'Master Helm',
     panther: 'Panther',
-    stormcrown: 'Storm Crest',
+    stormcrown: 'Mystic Hair',
     hulkhair: 'Gamma Hair',
     batcowl: 'Bat Cowl',
-    supercurl: 'Hero Curl'
+    supercurl: 'Hero Curl',
+    herohair: 'Hero Hair'
 };
 
 const EYE_LABELS: Record<(typeof AVATAR_EYES)[number], string> = {
