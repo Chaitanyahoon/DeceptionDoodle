@@ -136,9 +136,9 @@ describe('Server ICE / TURN resolver', () => {
 describe('Modular avatars', () => {
   test('provides hero colors, hats, eye styles, and gear varieties', () => {
     expect(AVATAR_COLORS).toHaveLength(14);
-    expect(AVATAR_HATS).toHaveLength(14);
+    expect(AVATAR_HATS).toHaveLength(15);
     expect(AVATAR_EYES).toHaveLength(12);
-    expect(AVATAR_GEAR).toHaveLength(13);
+    expect(AVATAR_GEAR).toHaveLength(15);
   });
 
   test('encodes and parses hero and custom traits safely', () => {
@@ -152,22 +152,22 @@ describe('Modular avatars', () => {
     expect(parsed.traits.gear).toBe('mjolnir');
 
     const ironPreset = getAvatarById('iron-hero');
-    expect(ironPreset.name).toBe('Iron Tech');
+    expect(ironPreset.name).toBe('Iron Man');
     expect(ironPreset.traits.hat).toBe('ironhelm');
     expect(ironPreset.traits.gear).toBe('arcreactor');
 
     const thorPreset = getAvatarById('thunder-god');
-    expect(thorPreset.name).toBe('Thunder');
+    expect(thorPreset.name).toBe('Thor');
     expect(thorPreset.traits.hat).toBe('thorwing');
     expect(thorPreset.traits.gear).toBe('mjolnir');
 
     const batPreset = getAvatarById('bat-knight');
-    expect(batPreset.name).toBe('Bat Knight');
+    expect(batPreset.name).toBe('Batman');
     expect(batPreset.traits.hat).toBe('batcowl');
     expect(batPreset.traits.gear).toBe('batcrest');
 
     const superPreset = getAvatarById('super-hero');
-    expect(superPreset.name).toBe('Super Hero');
+    expect(superPreset.name).toBe('Superman');
     expect(superPreset.traits.hat).toBe('supercurl');
     expect(superPreset.traits.gear).toBe('supercrest');
 
