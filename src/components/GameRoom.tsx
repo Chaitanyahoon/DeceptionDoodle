@@ -530,45 +530,50 @@ const GameRoom = () => {
                         gameState.currentState === 'LOBBY' && (
                             <div
                                 key="lobby"
-                                className="flex-1 flex flex-col items-center p-3 sm:p-6 overflow-y-auto"
+                                className="flex-1 flex flex-col items-center p-3 sm:p-5 overflow-y-auto"
                             >
-                                <div className="my-auto w-full max-w-lg bg-white border-[3px] border-black rounded-3xl p-4 sm:p-6 shadow-[4px_4px_0px_#000] sm:shadow-[6px_6px_0px_#000] text-center space-y-4">
-                                    <h2 className="text-xl sm:text-3xl font-black uppercase tracking-tight text-black">Waiting for Players...</h2>
-                                    <div className="flex justify-center flex-wrap gap-3">
-                                        {gameState.players.map(p => {
-                                            const avatar = getAvatarById(p.avatarId);
-                                            return (
-                                                <div key={p.id} className="flex flex-col items-center">
-                                                    <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white border-[3px] border-black flex items-center justify-center relative overflow-hidden shadow-[3px_3px_0px_#000]">
-                                                        <div className="absolute inset-0 opacity-20" style={{ backgroundColor: avatar.color }} />
-                                                        <div className="w-10 h-10 sm:w-12 sm:h-12 z-10">{avatar.component}</div>
-                                                    </div>
-                                                    <span className="mt-1.5 text-[10px] sm:text-xs font-black uppercase bg-black text-white px-2 py-0.5 rounded-full max-w-[90px] truncate">{p.name || 'Anonymous'}</span>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
+                                <div className="my-auto w-full max-w-lg md:max-w-3xl bg-white border-[3px] border-black rounded-3xl p-4 sm:p-6 shadow-[4px_4px_0px_#000] sm:shadow-[6px_6px_0px_#000] text-center space-y-4">
+                                    <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-black">Waiting for Players...</h2>
 
-                                    <div className="w-full flex justify-center max-w-sm mx-auto">
-                                        <AvatarSelector
-                                            currentAvatarId={gameState.players.find(p => p.id === peerId)?.avatarId || avatarId}
-                                            onSelect={handleAvatarChange}
-                                        />
-                                    </div>
+                                    <div className="grid grid-cols-1 md:grid-cols-[1fr_1.05fr] gap-4 md:gap-6 items-start">
+                                        <div className="space-y-3">
+                                            <div className="flex justify-center flex-wrap gap-2.5">
+                                                {gameState.players.map(p => {
+                                                    const avatar = getAvatarById(p.avatarId);
+                                                    return (
+                                                        <div key={p.id} className="flex flex-col items-center">
+                                                            <div className="w-12 h-12 rounded-2xl bg-white border-[3px] border-black flex items-center justify-center relative overflow-hidden shadow-[3px_3px_0px_#000]">
+                                                                <div className="absolute inset-0 opacity-20" style={{ backgroundColor: avatar.color }} />
+                                                                <div className="w-10 h-10 z-10">{avatar.component}</div>
+                                                            </div>
+                                                            <span className="mt-1 text-[10px] font-black uppercase bg-black text-white px-2 py-0.5 rounded-full max-w-[90px] truncate">{p.name || 'Anonymous'}</span>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
 
-                                    <div className="pt-3 border-t-2 border-dashed border-gray-200 w-full flex flex-col items-center gap-2">
-                                        <span className="text-[11px] font-black uppercase tracking-wider text-gray-500">Invite Friends</span>
-                                        <button
-                                            onClick={copyRoomLink}
-                                            className="btn-primary w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 text-sm sm:text-base"
-                                        >
-                                            <span>{hasCopied ? 'COPIED!' : 'COPY JOIN LINK'}</span>
-                                            {!hasCopied && <Copy className="w-4 h-4" />}
-                                        </button>
-                                    </div>
+                                            <div className="w-full flex justify-center max-w-sm mx-auto">
+                                                <AvatarSelector
+                                                    currentAvatarId={gameState.players.find(p => p.id === peerId)?.avatarId || avatarId}
+                                                    onSelect={handleAvatarChange}
+                                                />
+                                            </div>
 
+                                            <div className="pt-2 border-t-2 border-dashed border-gray-200 w-full flex flex-col items-center gap-1.5">
+                                                <span className="text-[11px] font-black uppercase tracking-wider text-gray-500">Invite Friends</span>
+                                                <button
+                                                    onClick={copyRoomLink}
+                                                    className="btn-primary w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2 text-sm"
+                                                >
+                                                    <span>{hasCopied ? 'COPIED!' : 'COPY JOIN LINK'}</span>
+                                                    {!hasCopied && <Copy className="w-4 h-4" />}
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <div className="w-full space-y-3 text-left md:border-l-2 md:border-dashed md:border-gray-200 md:pl-5 pt-3 md:pt-0 border-t-2 md:border-t-0 border-dashed border-gray-200">
                                     {isHost ? (
-                                        <div className="pt-3 border-t-2 border-dashed border-gray-200 w-full space-y-3 text-left">
+                                        <div className="w-full space-y-3 text-left">
                                             {/* Host-only Mode Selector */}
                                             <div className="space-y-1.5">
                                                 <span className="block text-[11px] font-black uppercase tracking-wider text-gray-500 text-center">
@@ -724,7 +729,7 @@ const GameRoom = () => {
                                             })()}
                                         </div>
                                     ) : (
-                                        <div className="pt-3 border-t-2 border-dashed border-gray-200 w-full space-y-2">
+                                        <div className="w-full space-y-2 text-center py-4">
                                             <div className="inline-flex flex-wrap justify-center items-center gap-2 bg-slate-100 border-2 border-black rounded-xl px-3 py-1.5 text-xs font-black">
                                                 <span>{gameState.gameMode === 'FAKE_ARTIST' ? 'Fake Artist' : 'Classic'}</span>
                                                 <span>·</span>
@@ -741,6 +746,8 @@ const GameRoom = () => {
                                             </p>
                                         </div>
                                     )}
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         )
@@ -928,7 +935,7 @@ const GameRoom = () => {
 
                                 {/* Toolbar - Only for active drawer */}
                                 {gameState.currentState === 'DRAWING' && peerId === gameState.currentDrawerId && (
-                                    <div className="pb-2 sm:pb-4 px-2 sm:px-4 flex justify-center shrink-0">
+                                    <div className="pb-3 sm:pb-4 px-2 sm:px-4 flex justify-center shrink-0">
                                         <DrawingToolbar
                                             color={drawingColor}
                                             setColor={setDrawingColor}

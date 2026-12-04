@@ -77,12 +77,12 @@ const WordSelectionPanel: React.FC<WordSelectionPanelProps> = ({
                                 {word}
                             </span>
                             {meta && (
-                                <span className="relative z-10 flex items-center gap-1.5 flex-wrap justify-center">
-                                    <span className="text-[10px] font-bold bg-white/90 text-black px-2 py-0.5 rounded-full border border-black">
+                                <span className="relative z-10 flex flex-col items-center gap-1">
+                                    <span className="text-[10px] font-bold bg-white/90 text-black px-2 py-0.5 rounded-full border border-black whitespace-nowrap">
                                         {meta.category}
                                     </span>
                                     <span
-                                        className={`text-[10px] font-black px-1.5 py-0.5 rounded-full border capitalize ${DIFFICULTY_BADGE[meta.difficulty]}`}
+                                        className={`text-[10px] font-black px-2 py-0.5 rounded-full border capitalize ${DIFFICULTY_BADGE[meta.difficulty]}`}
                                     >
                                         {meta.difficulty}
                                     </span>
