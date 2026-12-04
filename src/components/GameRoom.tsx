@@ -7,7 +7,7 @@ import GameCanvas from './GameCanvas';
 import type { CanvasRef, DrawingTool, GameSettings, StrokeAction } from '../network/types';
 import ResultsView from './ResultsView';
 import VotingPanel from './VotingPanel';
-import { Clock, Copy, Volume2, VolumeX, LogOut, Send } from 'lucide-react';
+import { Clock, Copy, Volume2, VolumeX, LogOut, Send, Check, Vote } from 'lucide-react';
 // import { motion, AnimatePresence } from 'framer-motion';
 
 import DrawingToolbar from './DrawingToolbar';
@@ -18,6 +18,7 @@ import LoadingScreen from './LoadingScreen'; // New Import
 import { v4 as uuidv4 } from 'uuid';
 import { soundManager } from '../utils/SoundManager';
 import { getAvatarById } from '../data/avatars';
+import { WORD_CATEGORIES } from '../data/words';
 import { getHintMeta } from '../utils/gameLogic';
 import AvatarSelector from './AvatarSelector';
 import MobileTabs from './MobileTabs';
@@ -264,6 +265,7 @@ const GameRoom = () => {
 
     const [hasCopied, setHasCopied] = useState(false);
     const [quickGuess, setQuickGuess] = useState('');
+    const [isInspectingVoteCanvas, setIsInspectingVoteCanvas] = useState(false);
     const canvasRef = useRef<CanvasRef>(null);
 
     // Drawing State
@@ -436,7 +438,7 @@ const GameRoom = () => {
     }
 
     return (
-        <div className="flex flex-col h-[100dvh] bg-[#FFFDF5] overflow-hidden relative selection:bg-yellow-200">
+        <div className="flex flex-col h-[100dvh] bg-paper overflow-hidden relative selection:bg-yellow-200">
             {/* Reconnecting Banner */}
             {!isHost && connectionStatus === 'connecting' && (
                 <div className="absolute top-0 left-0 right-0 z-[60] bg-yellow-400 border-b-[3px] border-black p-2 flex items-center justify-center gap-2 animate-in slide-in-from-top">
@@ -452,7 +454,7 @@ const GameRoom = () => {
                         <div
                             role="status"
                             aria-live="polite"
-                            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border-[3px] border-black min-w-[70px] justify-center bg-gradient-to-br from-yellow-300 to-yellow-200 shadow-[3px_3px_0px_#000] transition-transform ${gameState.timer <= 10 ? 'animate-pulse scale-105 ring-2 ring-red-300' : ''}`}
+                            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border-[3px] border-black min-w-[70px] justify-center bg-gradient-to-br from-yellow-300 to-yellow-200 shadow-cartoon-sm transition-transform ${gameState.timer <= 10 ? 'motion-safe:animate-pulse scale-105 ring-2 ring-red-300' : ''}`}
                         >
                             <Clock className="w-4 h-4 text-black shrink-0" />
                             <span className="font-black font-mono text-sm">{gameState.timer}s</span>
@@ -462,15 +464,28 @@ const GameRoom = () => {
                             <span className="bg-gray-100 border-2 border-black px-2 py-0.5 rounded-lg">
                                 R{gameState.round}/{gameState.settings.rounds}
                             </span>
-                            <span className="text-gray-600 truncate">
-                                {gameState.gameMode === 'FAKE_ARTIST' ? 'FAKE' : 'CLASSIC'}
+                            <span className="text-gray-700 truncate">
+                                {gameState.gameMode === 'FAKE_ARTIST' ? 'Fake Artist' : 'Classic'}
                             </span>
                         </div>
 
-                        <div className="hidden lg:flex items-center gap-5 ml-2">
-                            <div className="text-sm font-black">Round {gameState.round}/{gameState.settings.rounds}</div>
-                            <div className="text-sm font-black">Drawer: {gameState.players.find(p => p.id === gameState.currentDrawerId)?.name || 'Waiting...'}</div>
-                            <div className="text-sm font-black">Mode: {gameState.gameMode === 'FAKE_ARTIST' ? 'FAKE ARTIST' : 'CLASSIC'}</div>
+                        <div className="hidden lg:flex items-center gap-3 ml-2">
+                            <span className="text-xs font-black bg-gray-100 border-2 border-black px-2.5 py-1 rounded-lg">
+                                Round {gameState.round}/{gameState.settings.rounds}
+                            </span>
+                            <span className={`text-xs font-black border-2 border-black px-2.5 py-1 rounded-lg ${
+                                gameState.gameMode === 'FAKE_ARTIST' ? 'bg-red-100 text-red-900' : 'bg-green-100 text-green-900'
+                            }`}>
+                                {gameState.gameMode === 'FAKE_ARTIST' ? 'Fake Artist' : 'Classic'}
+                            </span>
+                            {gameState.category && gameState.category !== 'Mix' && (
+                                <span className="text-xs font-black bg-blue-100 border-2 border-black px-2.5 py-1 rounded-lg text-black">
+                                    Topic: {gameState.category}
+                                </span>
+                            )}
+                            <span className="text-sm font-black text-black">
+                                Drawer: {gameState.players.find(p => p.id === gameState.currentDrawerId)?.name || 'Waiting'}
+                            </span>
                         </div>
                     </div>
 
@@ -508,7 +523,7 @@ const GameRoom = () => {
                 </div>
 
                 {/* CENTER - GAME AREA (Visible if Tab=GAME or Desktop) */}
-                <div className={`flex-1 min-w-0 relative bg-[#FFFDF5] flex flex-col overflow-hidden ${mobileTab !== 'GAME' ? 'hidden lg:flex' : 'flex'}`}>
+                <div className={`flex-1 min-w-0 relative bg-paper flex flex-col overflow-hidden ${mobileTab !== 'GAME' ? 'hidden lg:flex' : 'flex'}`}>
 
                     {/* LOBBY VIEW */}
                     {
@@ -564,9 +579,9 @@ const GameRoom = () => {
                                                         type="button"
                                                         onClick={() => hostLogic.setGameMode('CLASSIC')}
                                                         aria-pressed={gameState.gameMode === 'CLASSIC'}
-                                                        className={`p-2.5 rounded-xl border-[3px] border-black font-black text-center transition-all ${
+                                                        className={`p-2.5 rounded-xl border-[3px] border-black font-black text-center transition-transform ${
                                                             gameState.gameMode === 'CLASSIC'
-                                                                ? 'bg-green-300 shadow-[3px_3px_0px_#000] -translate-y-0.5'
+                                                                ? 'bg-green-300 shadow-cartoon-sm -translate-y-0.5'
                                                                 : 'bg-white text-gray-600 hover:bg-gray-50'
                                                         }`}
                                                     >
@@ -577,14 +592,14 @@ const GameRoom = () => {
                                                         type="button"
                                                         onClick={() => hostLogic.setGameMode('FAKE_ARTIST')}
                                                         aria-pressed={gameState.gameMode === 'FAKE_ARTIST'}
-                                                        className={`p-2.5 rounded-xl border-[3px] border-black font-black text-center transition-all ${
+                                                        className={`p-2.5 rounded-xl border-[3px] border-black font-black text-center transition-transform ${
                                                             gameState.gameMode === 'FAKE_ARTIST'
-                                                                ? 'bg-red-300 shadow-[3px_3px_0px_#000] -translate-y-0.5'
+                                                                ? 'bg-red-300 shadow-cartoon-sm -translate-y-0.5'
                                                                 : 'bg-white text-gray-600 hover:bg-gray-50'
                                                         }`}
                                                     >
                                                         <div className="text-sm">FAKE ARTIST</div>
-                                                        <div className="text-[10px] font-bold opacity-75">Catch Spy (3+)</div>
+                                                        <div className="text-[10px] font-bold opacity-75">Shared Topic, 1 Spy (3+)</div>
                                                     </button>
                                                 </div>
                                             </div>
@@ -639,20 +654,40 @@ const GameRoom = () => {
                                                 </div>
 
                                                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-200">
-                                                    <span className="text-[10px] font-black uppercase text-gray-500 pl-1">Difficulty</span>
+                                                    <span className="text-[10px] font-black text-gray-600 pl-1">Difficulty</span>
                                                     <div className="grid grid-cols-4 gap-1 flex-1 max-w-[240px]">
                                                         {(['mix', 'easy', 'medium', 'hard'] as const).map(diff => (
                                                             <button
                                                                 key={diff}
                                                                 type="button"
                                                                 onClick={() => hostLogic.updateSettings({ difficulty: diff })}
-                                                                className={`py-1 rounded-lg text-[10px] font-black uppercase border-2 transition-all ${
+                                                                className={`py-1 rounded-lg text-[10px] font-black uppercase border-2 transition-colors ${
                                                                     (gameState.settings.difficulty || 'mix') === diff
-                                                                        ? 'bg-[#FFEB3B] border-black text-black'
+                                                                        ? 'bg-primary border-black text-black'
                                                                         : 'bg-white border-gray-300 text-gray-600 hover:border-black'
                                                                 }`}
                                                             >
                                                                 {diff}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex items-start justify-between gap-2 pt-2 border-t border-gray-200">
+                                                    <span className="text-[10px] font-black text-gray-600 pl-1 pt-1">Topic</span>
+                                                    <div className="flex flex-wrap justify-end gap-1 flex-1">
+                                                        {WORD_CATEGORIES.map(cat => (
+                                                            <button
+                                                                key={cat}
+                                                                type="button"
+                                                                onClick={() => hostLogic.updateSettings({ category: cat })}
+                                                                className={`px-2 py-0.5 rounded-lg text-[10px] font-black border-2 transition-colors ${
+                                                                    (gameState.settings.category || 'Mix') === cat
+                                                                        ? 'bg-secondary border-black text-black'
+                                                                        : 'bg-white border-gray-300 text-gray-600 hover:border-black'
+                                                                }`}
+                                                            >
+                                                                {cat === 'Mix' ? 'All' : cat}
                                                             </button>
                                                         ))}
                                                     </div>
@@ -669,7 +704,7 @@ const GameRoom = () => {
                                                             type="button"
                                                             onClick={() => hostLogic.startGame(gameState.gameMode)}
                                                             disabled={needed > 0}
-                                                            className="w-full btn-bubble bg-[#FFEB3B] text-black border-[3px] border-black rounded-xl font-black text-base shadow-[4px_4px_0px_#000] transition-all px-4 py-3 disabled:opacity-50 disabled:cursor-not-allowed"
+                                                            className="w-full btn-bubble bg-primary text-black border-[3px] border-black rounded-xl font-black text-base shadow-cartoon transition-transform px-4 py-3 disabled:opacity-50 disabled:cursor-not-allowed"
                                                         >
                                                             {needed > 0
                                                                 ? `START ${gameState.gameMode === 'FAKE_ARTIST' ? 'FAKE ARTIST' : 'CLASSIC'} (NEED ${needed} MORE)`
@@ -692,15 +727,17 @@ const GameRoom = () => {
                                         <div className="pt-3 border-t-2 border-dashed border-gray-200 w-full space-y-2">
                                             <div className="inline-flex flex-wrap justify-center items-center gap-2 bg-slate-100 border-2 border-black rounded-xl px-3 py-1.5 text-xs font-black">
                                                 <span>{gameState.gameMode === 'FAKE_ARTIST' ? 'Fake Artist' : 'Classic'}</span>
-                                                <span>•</span>
+                                                <span>·</span>
                                                 <span>{gameState.settings.rounds} Rounds</span>
-                                                <span>•</span>
+                                                <span>·</span>
                                                 <span>{gameState.settings.drawTime}s</span>
-                                                <span>•</span>
-                                                <span className="uppercase">{gameState.settings.difficulty || 'mix'}</span>
+                                                <span>·</span>
+                                                <span className="capitalize">{gameState.settings.difficulty || 'mix'}</span>
+                                                <span>·</span>
+                                                <span>{gameState.settings.category || 'Mix'}</span>
                                             </div>
-                                            <p className="text-xs text-gray-500 font-bold animate-pulse">
-                                                Host controls room settings and will start soon...
+                                            <p className="text-xs text-gray-600 font-bold animate-pulse">
+                                                Host controls room settings and will start soon
                                             </p>
                                         </div>
                                     )}
@@ -719,7 +756,9 @@ const GameRoom = () => {
                             >
                                 <div className="my-auto w-full flex justify-center">
                                     <WordSelectionPanel
-                                        words={gameState.wordChoices || gameState.prompt?.split(',') || ['Apple', 'Banana', 'Car', 'Dog']}
+                                        words={gameState.wordChoices || []}
+                                        choiceMeta={gameState.wordChoiceMeta}
+                                        topicLabel={gameState.settings.category}
                                         onSelect={(word) => isHost ? hostLogic.selectWord(word) : clientLogic.selectWord(word)}
                                         isDrawer={peerId === gameState.currentDrawerId}
                                         drawerName={gameState.players.find(p => p.id === gameState.currentDrawerId)?.name}
@@ -736,56 +775,103 @@ const GameRoom = () => {
                                 key="drawing"
                                 className="flex-1 flex flex-col relative h-full min-h-0"
                             >
-                                {/* Game Status / Hints - Moved OUTSIDE canvas to prevent overlap */}
-                                <div className="px-3 sm:px-4 pt-2 pb-1 flex justify-center gap-2 sm:gap-3 flex-wrap min-h-[48px]">
-                                    {gameState.currentState === 'DRAWING' && (
-                                        <div className={`${peerId === gameState.fakeArtistId ? 'bg-red-100 border-red-400' : 'bg-yellow-100 border-yellow-400'} border-[3px] px-4 sm:px-6 py-1.5 sm:py-2 rounded-full shadow-[3px_3px_0px_rgba(0,0,0,0.1)] flex flex-col items-center min-w-[160px] animate-in slide-in-from-top-4`}>
-                                            <span className={`text-[10px] font-bold ${peerId === gameState.fakeArtistId ? 'text-red-800' : 'text-yellow-800'} uppercase tracking-widest leading-none mb-1`}>
-                                                {peerId === gameState.fakeArtistId
-                                                    ? 'You are the Fake Artist!'
-                                                    : peerId === gameState.currentDrawerId
-                                                    ? 'Your Turn to Draw'
-                                                    : gameState.gameMode === 'FAKE_ARTIST'
-                                                    ? 'Secret Word'
-                                                    : 'Drawing'}
-                                            </span>
-                                            <span className="text-lg sm:text-xl font-black text-black uppercase tracking-wider leading-none">
-                                                {gameState.gameMode === 'FAKE_ARTIST'
-                                                    ? (peerId === gameState.fakeArtistId ? '???' : (gameState.wordToGuess || gameState.prompt))
-                                                    : (peerId === gameState.currentDrawerId ? (gameState.wordToGuess || gameState.prompt) : '???')}
-                                            </span>
-                                        </div>
-                                    )}
-                                    {(() => {
-                                        const hintMeta =
-                                            gameState.currentState === 'DRAWING' &&
-                                            gameState.gameMode === 'CLASSIC' &&
-                                            peerId !== gameState.currentDrawerId
-                                                ? getHintMeta(gameState.hint)
-                                                : null;
-                                        if (!hintMeta) return null;
-                                        return (
-                                            <div className="bg-white border-[3px] border-black px-4 sm:px-5 py-1.5 sm:py-2 rounded-xl shadow-[3px_3px_0px_#000] animate-in slide-in-from-top-4 flex items-center gap-2.5">
-                                                <div className="flex items-center gap-3 flex-wrap justify-center">
-                                                    {hintMeta.words.map((segment, idx) => (
-                                                        <span
-                                                            key={idx}
-                                                            className="text-lg sm:text-2xl font-black font-mono tracking-[0.25em] sm:tracking-[0.35em] text-black"
-                                                        >
-                                                            {segment}
-                                                        </span>
-                                                    ))}
-                                                </div>
-                                                <span
-                                                    title={`${hintMeta.totalLetters} letters`}
-                                                    aria-label={`${hintMeta.countLabel} letters`}
-                                                    className="bg-[#FFEB3B] border-2 border-black rounded-lg px-2 py-0.5 text-xs sm:text-sm font-black font-mono text-black leading-none shrink-0"
-                                                >
-                                                    {hintMeta.countLabel}
+                                {/* Game Status, Role Clue & Hints - Outside canvas */}
+                                <div className="px-3 sm:px-4 pt-2 pb-1 flex flex-col items-center gap-1.5">
+                                    <div className="flex justify-center items-center gap-2 sm:gap-3 flex-wrap">
+                                        {gameState.currentState === 'DRAWING' && (
+                                            <div className={`${peerId === gameState.fakeArtistId ? 'bg-red-100 border-red-500' : 'bg-yellow-100 border-black'} border-[3px] px-4 sm:px-5 py-1.5 rounded-full shadow-cartoon-sm flex flex-col items-center min-w-[160px] animate-in slide-in-from-top-4`}>
+                                                <span className={`text-[11px] font-bold ${peerId === gameState.fakeArtistId ? 'text-red-800' : 'text-gray-700'} leading-none mb-1`}>
+                                                    {peerId === gameState.fakeArtistId
+                                                        ? `Fake Artist · Blend into ${gameState.category || 'Mix'}`
+                                                        : peerId === gameState.currentDrawerId
+                                                        ? `Your Turn to Draw${gameState.category && gameState.category !== 'Mix' ? ` · ${gameState.category}` : ''}`
+                                                        : gameState.gameMode === 'FAKE_ARTIST'
+                                                        ? `Secret Word · ${gameState.category || 'Mix'}`
+                                                        : `Guess the Drawing${gameState.category && gameState.category !== 'Mix' ? ` · ${gameState.category}` : ''}`}
+                                                </span>
+                                                <span className="text-lg sm:text-xl font-black text-black uppercase tracking-wider leading-none">
+                                                    {gameState.gameMode === 'FAKE_ARTIST'
+                                                        ? (peerId === gameState.fakeArtistId ? '???' : (gameState.wordToGuess || gameState.prompt))
+                                                        : (peerId === gameState.currentDrawerId ? (gameState.wordToGuess || gameState.prompt) : '???')}
                                                 </span>
                                             </div>
-                                        );
-                                    })()}
+                                        )}
+                                        {gameState.currentState === 'DRAWING' &&
+                                            gameState.gameMode === 'FAKE_ARTIST' &&
+                                            peerId === gameState.currentDrawerId && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => (isHost ? hostLogic.endTurn() : clientLogic.endTurn())}
+                                                    className="bg-primary text-black border-[3px] border-black px-3.5 py-2 rounded-full text-xs font-black shadow-cartoon-sm hover:brightness-105 active:translate-y-[1px] transition-transform inline-flex items-center gap-1.5"
+                                                >
+                                                    <Check className="w-3.5 h-3.5" />
+                                                    Done Stroke
+                                                </button>
+                                            )}
+                                        {(() => {
+                                            const hintMeta =
+                                                gameState.currentState === 'DRAWING' &&
+                                                gameState.gameMode === 'CLASSIC' &&
+                                                peerId !== gameState.currentDrawerId
+                                                    ? getHintMeta(gameState.hint)
+                                                    : null;
+                                            if (!hintMeta) return null;
+                                            return (
+                                                <div className="bg-white border-[3px] border-black px-4 sm:px-5 py-1.5 sm:py-2 rounded-xl shadow-cartoon-sm animate-in slide-in-from-top-4 flex items-center gap-2.5">
+                                                    <div className="flex items-center gap-3 flex-wrap justify-center">
+                                                        {hintMeta.words.map((segment, idx) => (
+                                                            <span
+                                                                key={idx}
+                                                                className="text-lg sm:text-2xl font-black font-mono tracking-[0.25em] sm:tracking-[0.35em] text-black"
+                                                            >
+                                                                {segment}
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                    <span
+                                                        title={`${hintMeta.totalLetters} letters`}
+                                                        aria-label={`${hintMeta.countLabel} letters`}
+                                                        className="bg-primary border-2 border-black rounded-lg px-2 py-0.5 text-xs sm:text-sm font-black font-mono text-black leading-none shrink-0"
+                                                    >
+                                                        {hintMeta.countLabel}
+                                                    </span>
+                                                </div>
+                                            );
+                                        })()}
+                                    </div>
+
+                                    {gameState.currentState === 'DRAWING' &&
+                                        gameState.gameMode === 'FAKE_ARTIST' &&
+                                        gameState.turnOrder &&
+                                        gameState.turnOrder.length > 0 && (
+                                            <div className="flex items-center justify-center gap-1.5 flex-wrap" aria-label="Artist turn order">
+                                                {(() => {
+                                                    const order = gameState.turnOrder!;
+                                                    const currentIdx = gameState.currentDrawerId ? order.indexOf(gameState.currentDrawerId) : -1;
+                                                    return order.map((pid, idx) => {
+                                                        const p = gameState.players.find(pl => pl.id === pid);
+                                                        if (!p) return null;
+                                                        const isDone = currentIdx > -1 && idx < currentIdx;
+                                                        const isActive = pid === gameState.currentDrawerId;
+                                                        return (
+                                                            <span
+                                                                key={pid}
+                                                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-black border-2 border-black ${
+                                                                    isActive
+                                                                        ? 'bg-primary text-black'
+                                                                        : isDone
+                                                                          ? 'bg-green-200 text-green-950'
+                                                                          : 'bg-white text-gray-600'
+                                                                }`}
+                                                            >
+                                                                {isDone && <Check className="w-3 h-3" />}
+                                                                {p.name}
+                                                            </span>
+                                                        );
+                                                    });
+                                                })()}
+                                            </div>
+                                        )}
                                 </div>
 
                                 <div className="flex-1 min-h-0 mx-2 sm:mx-4 mb-2 bg-white border-[3px] border-black rounded-2xl shadow-[4px_4px_0px_rgba(0,0,0,0.1)] overflow-hidden relative cursor-crosshair touch-none">
@@ -805,19 +891,39 @@ const GameRoom = () => {
                                     />
                                 </div>
 
-                                {/* Fake Artist Voting Overlay */}
+                                {/* Fake Artist Voting Overlay with Canvas Inspection Mode */}
                                 {gameState.currentState === 'GUESSING' && gameState.gameMode === 'FAKE_ARTIST' && (
-                                    <div className="absolute inset-0 z-20 bg-black/50 backdrop-blur-sm flex flex-col items-center p-4 overflow-y-auto">
-                                        <div className="my-auto w-full flex justify-center">
-                                            <VotingPanel
-                                                players={gameState.players}
-                                                myId={peerId}
-                                                timer={gameState.timer}
-                                                hasVoted={Boolean(gameState.players.find(p => p.id === peerId)?.hasVoted)}
-                                                onVote={(targetId) => isHost ? hostLogic.submitVote(targetId) : clientLogic.submitVote(targetId)}
-                                            />
+                                    isInspectingVoteCanvas ? (
+                                        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 bg-white border-[3px] border-black px-4 py-2 rounded-full shadow-cartoon">
+                                            <span className="text-xs font-black text-black">
+                                                Inspecting Drawing · {gameState.timer}s
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => setIsInspectingVoteCanvas(false)}
+                                                className="bg-primary text-black border-2 border-black px-3 py-1 rounded-full text-xs font-black inline-flex items-center gap-1 shadow-cartoon-sm"
+                                            >
+                                                <Vote className="w-3.5 h-3.5" />
+                                                Back to Vote
+                                            </button>
                                         </div>
-                                    </div>
+                                    ) : (
+                                        <div className="absolute inset-0 z-20 bg-black/35 flex flex-col items-center p-4 overflow-y-auto">
+                                            <div className="my-auto w-full flex justify-center">
+                                                <VotingPanel
+                                                    players={gameState.players}
+                                                    myId={peerId}
+                                                    timer={gameState.timer}
+                                                    hasVoted={Boolean(gameState.players.find(p => p.id === peerId)?.hasVoted)}
+                                                    category={gameState.category}
+                                                    wordReminder={gameState.wordToGuess || gameState.prompt}
+                                                    isFakeArtist={peerId === gameState.fakeArtistId}
+                                                    onPeekCanvas={() => setIsInspectingVoteCanvas(true)}
+                                                    onVote={(targetId) => isHost ? hostLogic.submitVote(targetId) : clientLogic.submitVote(targetId)}
+                                                />
+                                            </div>
+                                        </div>
+                                    )
                                 )}
 
                                 {/* Toolbar - Only for active drawer */}
@@ -891,10 +997,17 @@ const GameRoom = () => {
                                 className="flex-1 bg-black/80 backdrop-blur-md absolute inset-0 z-30 flex flex-col items-center p-4 md:p-8 overflow-y-auto animate-in fade-in zoom-in duration-300"
                             >
                                 <div className="my-auto bg-white border-[4px] border-black rounded-3xl p-4 md:p-8 shadow-[8px_8px_0px_#FFF] text-center max-w-2xl w-full">
-                                    <h2 className="text-lg md:text-2xl font-black uppercase tracking-widest text-gray-500 mb-2">The word was</h2>
-                                    <h1 className="text-4xl md:text-6xl font-black text-purple-600 uppercase tracking-tighter mb-2 md:mb-4">
+                                    <h2 className="text-lg md:text-2xl font-black text-gray-600 mb-1">The word was</h2>
+                                    <h1 className="text-4xl md:text-6xl font-black text-purple-600 uppercase tracking-tighter mb-2">
                                         {gameState.prompt || "???"}
                                     </h1>
+                                    {gameState.category && gameState.category !== 'Mix' && (
+                                        <div className="mb-3">
+                                            <span className="inline-block text-xs font-black bg-blue-100 text-black border-2 border-black px-3 py-0.5 rounded-full">
+                                                Topic: {gameState.category}
+                                            </span>
+                                        </div>
+                                    )}
                                     {gameState.roundSummary && (
                                         <p className="text-sm md:text-base font-black text-red-600 bg-red-50 border-2 border-red-300 rounded-xl px-4 py-2 mb-4 inline-block">
                                             {gameState.roundSummary}

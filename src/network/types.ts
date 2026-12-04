@@ -1,8 +1,8 @@
-import type { WordDifficulty } from '../data/words';
+import type { WordCategory, WordChoiceItem, WordDifficulty } from '../data/words';
 
 export type GameState = 'LOBBY' | 'STARTING' | 'WORD_SELECTION' | 'DRAWING' | 'GUESSING' | 'TURN_RESULTS' | 'RESULTS';
 export type GameMode = 'CLASSIC' | 'FAKE_ARTIST';
-export type { WordDifficulty };
+export type { WordCategory, WordChoiceItem, WordDifficulty };
 
 export interface GameContextState {
     currentState: GameState;
@@ -11,13 +11,15 @@ export interface GameContextState {
     round: number;
     // Turn Logic
     currentDrawerId?: string;
+    turnOrder?: string[];
     fakeArtistId?: string; // For Fake Artist mode (masked until TURN_RESULTS)
-    wordChoices?: string[]; 
-    wordToGuess?: string; 
+    wordChoices?: string[];
+    wordChoiceMeta?: WordChoiceItem[];
+    wordToGuess?: string;
     roundSummary?: string; // Summary shown in TURN_RESULTS (e.g. Fake Artist reveal)
 
     // Legacy / Shared
-    prompt: string; 
+    prompt: string;
     category?: string;
     drawings: DrawingSubmission[];
     settings: GameSettings;
@@ -65,7 +67,7 @@ export interface GameSettings {
     rounds: number;
     drawTime: number;
     gameMode?: GameMode;
-    category?: string;
+    category?: WordCategory;
     difficulty?: WordDifficulty;
 }
 
@@ -130,6 +132,7 @@ export type ProtocolMessage =
     | { type: 'CLEAR_CANVAS'; payload: Record<string, never> }
     | { type: 'CANVAS_SYNC'; payload: { dataUrl: string } }
     | { type: 'AVATAR_UPDATE'; payload: { avatarId: string } }
+    | { type: 'END_TURN'; payload: Record<string, never> }
     | { type: 'PING'; payload: Record<string, never> }
     | { type: 'PONG'; payload: Record<string, never> };
 

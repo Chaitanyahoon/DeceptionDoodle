@@ -20,10 +20,12 @@ export const sanitizeStateForPlayer = (state: GameContextState, playerId: string
             sanitizedState.wordToGuess = '???';
             sanitizedState.prompt = '???';
             sanitizedState.wordChoices = undefined;
+            sanitizedState.wordChoiceMeta = undefined;
         }
     } else if (!isDrawer) {
         if (state.currentState === 'WORD_SELECTION') {
             sanitizedState.wordChoices = undefined;
+            sanitizedState.wordChoiceMeta = undefined;
         }
         if (state.currentState === 'DRAWING' || state.currentState === 'GUESSING') {
             sanitizedState.wordToGuess = undefined;
@@ -33,6 +35,9 @@ export const sanitizeStateForPlayer = (state: GameContextState, playerId: string
 
     return sanitizedState;
 };
+
+export const normalizeGuessText = (text: string): string =>
+    text.trim().toLowerCase().replace(/\s+/g, ' ');
 
 /**
  * Compute Levenshtein edit distance between two strings.
@@ -62,14 +67,52 @@ export const levenshteinDistance = (a: string, b: string): number => {
  * Return true if guess is very close to answer (but not an exact match).
  */
 export const isCloseGuess = (guess: string, answer: string): boolean => {
-    const g = guess.trim().toLowerCase();
-    const a = answer.trim().toLowerCase();
+    const g = normalizeGuessText(guess);
+    const a = normalizeGuessText(answer);
     if (!g || !a || g === a) return false;
 
     const maxDist = a.length >= 6 ? 2 : a.length >= 3 ? 1 : 0;
     if (maxDist === 0 || Math.abs(g.length - a.length) > maxDist) return false;
 
     return levenshteinDistance(g, a) <= maxDist;
+};
+
+/**
+ * Rotate drawer order fairly across rounds for Classic mode.
+ */
+export const buildClassicDrawerQueue = (connectedIds: string[], round: number): string[] => {
+    if (connectedIds.length <= 1) return [...connectedIds];
+    const offset = Math.max(0, round - 1) % connectedIds.length;
+    return [...connectedIds.slice(offset), ...connectedIds.slice(0, offset)];
+};
+
+/**
+ * Pick a Fake Artist (avoiding repeats when possible) and arrange turn order so the Fake Artist
+ * never has to draw blind as the very first stroke when 2+ connected players exist.
+ */
+export const buildFakeArtistRoundPlan = (
+    connectedIds: string[],
+    round: number,
+    previousFakeArtistId?: string
+): { fakeArtistId: string | undefined; turnOrder: string[] } => {
+    if (connectedIds.length === 0) {
+        return { fakeArtistId: undefined, turnOrder: [] };
+    }
+
+    const rotated = buildClassicDrawerQueue(connectedIds, round);
+    const candidatePool =
+        rotated.length > 1 && previousFakeArtistId
+            ? rotated.filter(id => id !== previousFakeArtistId)
+            : rotated;
+    const fakeArtistId = candidatePool[Math.floor(Math.random() * candidatePool.length)];
+
+    if (rotated.length >= 2 && rotated[0] === fakeArtistId) {
+        const reordered = [...rotated];
+        [reordered[0], reordered[1]] = [reordered[1], reordered[0]];
+        return { fakeArtistId, turnOrder: reordered };
+    }
+
+    return { fakeArtistId, turnOrder: rotated };
 };
 
 export interface HintMeta {

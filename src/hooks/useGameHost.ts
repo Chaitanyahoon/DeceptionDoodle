@@ -12,11 +12,15 @@ import type {
     StrokeAction
 } from '../network/types';
 import { INITIAL_GAME_STATE } from '../network/types';
-import { fetchWordChoices } from '../utils/wordService';
+import { OFFLINE_FALLBACK_WORDS, type WordCategory } from '../data/words';
+import { fetchWordEntries } from '../utils/wordService';
 import {
     ALL_GUESSED_DRAWER_BONUS,
+    buildClassicDrawerQueue,
+    buildFakeArtistRoundPlan,
     calculateGuessScores,
     isCloseGuess,
+    normalizeGuessText,
     sanitizeStateForPlayer,
     tallyFakeArtistVotes
 } from '../utils/gameLogic';
@@ -24,7 +28,7 @@ import { RateLimiter, sanitizeAvatarId, sanitizeMessage, sanitizeName, validateD
 import { v4 as uuidv4 } from 'uuid';
 
 const RECENT_WORDS_STORAGE_KEY = 'deception-doodle-recent-words';
-const MAX_TRACKED_WORDS = 250;
+const MAX_TRACKED_WORDS = 350;
 
 const loadRecentWords = (): Set<string> => {
     try {
@@ -32,7 +36,12 @@ const loadRecentWords = (): Set<string> => {
         if (!raw) return new Set();
         const parsed = JSON.parse(raw) as unknown;
         if (!Array.isArray(parsed)) return new Set();
-        return new Set(parsed.filter((w): w is string => typeof w === 'string' && w.trim().length > 0).slice(-MAX_TRACKED_WORDS));
+        return new Set(
+            parsed
+                .filter((w): w is string => typeof w === 'string' && w.trim().length > 0)
+                .map(w => w.trim().toLowerCase())
+                .slice(-MAX_TRACKED_WORDS)
+        );
     } catch {
         return new Set();
     }
@@ -64,11 +73,13 @@ export const useGameHost = (
         const set = usedWordsRef.current;
         let changed = false;
         for (const w of words) {
-            const clean = w.trim();
-            if (clean && !set.has(clean)) {
-                set.add(clean);
-                changed = true;
+            const key = w.trim().toLowerCase();
+            if (!key) continue;
+            if (set.has(key)) {
+                set.delete(key);
             }
+            set.add(key);
+            changed = true;
         }
         while (set.size > MAX_TRACKED_WORDS) {
             const oldest = set.values().next().value;
@@ -84,6 +95,7 @@ export const useGameHost = (
         }
     }, []);
     const drawerQueueRef = useRef<string[]>([]);
+    const lastFakeArtistRef = useRef<string | undefined>(undefined);
     const currentRoundRef = useRef(1);
     const votesRef = useRef<Map<string, string>>(new Map());
     const rateLimitersRef = useRef<Map<string, RateLimiter>>(new Map());
@@ -322,7 +334,7 @@ export const useGameHost = (
         const revealThresholds = [0.75, 0.50, 0.25];
 
         timerRef.current = window.setInterval(() => {
-            timeLeft--;
+            timeLeft = Math.max(0, timeLeft - 1);
 
             setGameState(prev => {
                 let next = { ...prev, timer: timeLeft };
@@ -349,8 +361,11 @@ export const useGameHost = (
                 if (timerRef.current) clearInterval(timerRef.current);
                 const latestState = stateRef.current;
                 if (latestState.currentState === 'WORD_SELECTION') {
-                    const choices = latestState.wordChoices || ['Apple', 'Banana'];
-                    const randomWord = choices[Math.floor(Math.random() * choices.length)] || 'Apple';
+                    const fallbackPool =
+                        latestState.wordChoices && latestState.wordChoices.length > 0
+                            ? latestState.wordChoices
+                            : OFFLINE_FALLBACK_WORDS;
+                    const randomWord = fallbackPool[Math.floor(Math.random() * fallbackPool.length)] || 'Rocket';
                     if (latestState.currentDrawerId) {
                         handleWordSelectionRef.current(latestState.currentDrawerId, randomWord);
                     }
@@ -381,6 +396,9 @@ export const useGameHost = (
             if (prev.currentDrawerId !== playerId || prev.currentState !== 'WORD_SELECTION') return prev;
 
             const initialHint = word.split('').map(char => (char === ' ' ? ' ' : '_')).join('');
+            const chosenMeta = prev.wordChoiceMeta?.find(
+                item => item.word.toLowerCase() === word.trim().toLowerCase()
+            );
 
             return {
                 ...prev,
@@ -388,7 +406,7 @@ export const useGameHost = (
                 prompt: word,
                 wordToGuess: word,
                 hint: initialHint,
-                category: prev.settings.category || 'Mix',
+                category: chosenMeta?.category || prev.settings.category || 'Mix',
                 roundSummary: undefined,
                 timer: prev.settings.drawTime,
                 players: prev.players.map(p => ({ ...p, hasGuessed: false })),
@@ -436,12 +454,13 @@ export const useGameHost = (
 
         // FAKE ARTIST MODE LOGIC
         if (currentState.gameMode === 'FAKE_ARTIST') {
+            const strokeTime = Math.max(12, Math.min(25, Math.round((currentState.settings.drawTime || 60) / 3)));
+
             // Coming from TURN_RESULTS -> advance round or end game
             if (currentState.currentState === 'TURN_RESULTS') {
                 if (currentRoundRef.current < currentState.settings.rounds) {
                     currentRoundRef.current += 1;
-                    const connected = currentState.players.filter(p => p.isConnected !== false);
-                    drawerQueueRef.current = connected.map(p => p.id);
+                    drawerQueueRef.current = [];
                 } else {
                     setGameState(prev => ({ ...prev, currentState: 'RESULTS', roundSummary: undefined }));
                     return;
@@ -473,40 +492,50 @@ export const useGameHost = (
                 return;
             }
 
-            const nextDrawerId = popConnectedDrawer(currentState.players);
-            if (!nextDrawerId) {
-                setGameState(prev => ({ ...prev, currentState: 'RESULTS' }));
-                return;
-            }
-
             const isNewRound = currentState.currentState !== 'DRAWING';
             if (isNewRound) {
+                const connectedIds = currentState.players
+                    .filter(p => p.isConnected !== false)
+                    .map(p => p.id);
+                const plan = buildFakeArtistRoundPlan(connectedIds, currentRoundRef.current, lastFakeArtistRef.current);
+                if (!plan.fakeArtistId || plan.turnOrder.length === 0) {
+                    setGameState(prev => ({ ...prev, currentState: 'RESULTS' }));
+                    return;
+                }
+
+                lastFakeArtistRef.current = plan.fakeArtistId;
+                drawerQueueRef.current = [...plan.turnOrder];
+                const firstDrawerId = popConnectedDrawer(currentState.players);
+                if (!firstDrawerId) {
+                    setGameState(prev => ({ ...prev, currentState: 'RESULTS' }));
+                    return;
+                }
+
                 clearAllCanvases();
                 const reqId = ++turnRequestIdRef.current;
                 const difficulty = currentState.settings.difficulty || 'mix';
-                void fetchWordChoices(difficulty, 3, usedWordsRef.current).then((words) => {
+                const category: WordCategory = currentState.settings.category || 'Mix';
+
+                void fetchWordEntries(difficulty, 1, usedWordsRef.current, category).then((entries) => {
                     if (turnRequestIdRef.current !== reqId || stateRef.current.currentState === 'LOBBY') {
                         return;
                     }
-                    const word = words[Math.floor(Math.random() * words.length)] || 'Apple';
-                    recordUsedWords(word);
-
-                    const connectedIds = stateRef.current.players
-                        .filter(p => p.isConnected !== false)
-                        .map(p => p.id);
-                    const fakeId = connectedIds[Math.floor(Math.random() * connectedIds.length)];
+                    const chosen = entries[0] || { word: 'Rocket', category: 'Objects & Tech', difficulty: 'easy' as const };
+                    recordUsedWords(chosen.word);
 
                     setGameState(prev => ({
                         ...prev,
                         currentState: 'DRAWING',
                         round: currentRoundRef.current,
-                        currentDrawerId: nextDrawerId,
-                        fakeArtistId: fakeId,
-                        wordToGuess: word,
-                        prompt: word,
+                        currentDrawerId: firstDrawerId,
+                        turnOrder: plan.turnOrder,
+                        fakeArtistId: plan.fakeArtistId,
+                        wordToGuess: chosen.word,
+                        prompt: chosen.word,
+                        category: chosen.category,
                         hint: undefined,
                         roundSummary: undefined,
-                        timer: 15,
+                        timer: strokeTime,
                         players: prev.players.map(p => ({ ...p, hasGuessed: false, hasVoted: false })),
                         chatMessages: [
                             ...prev.chatMessages,
@@ -514,20 +543,34 @@ export const useGameHost = (
                                 id: String(Date.now()),
                                 playerId: 'SYSTEM',
                                 playerName: 'System',
-                                text: `Round ${currentRoundRef.current}: ${prev.players.find(p => p.id === nextDrawerId)?.name || 'Artist'} is adding a stroke!`,
+                                text: `Round ${currentRoundRef.current} (${chosen.category}): ${prev.players.find(p => p.id === firstDrawerId)?.name || 'Artist'} is adding a stroke!`,
                                 type: 'SYSTEM',
                                 timestamp: Date.now()
                             }
                         ]
                     }));
-                    startTimer(15, 15);
+                    startTimer(strokeTime, strokeTime);
                 });
             } else {
+                const nextDrawerId = popConnectedDrawer(currentState.players);
+                if (!nextDrawerId) {
+                    votesRef.current.clear();
+                    setGameState(prev => ({
+                        ...prev,
+                        currentState: 'GUESSING',
+                        currentDrawerId: undefined,
+                        timer: 30,
+                        players: prev.players.map(p => ({ ...p, hasVoted: false }))
+                    }));
+                    startTimer(30, 30);
+                    return;
+                }
+
                 setGameState(prev => ({
                     ...prev,
                     currentState: 'DRAWING',
                     currentDrawerId: nextDrawerId,
-                    timer: 15,
+                    timer: strokeTime,
                     chatMessages: [
                         ...prev.chatMessages,
                         {
@@ -540,7 +583,7 @@ export const useGameHost = (
                         }
                     ]
                 }));
-                startTimer(15, 15);
+                startTimer(strokeTime, strokeTime);
             }
             return;
         }
@@ -550,7 +593,11 @@ export const useGameHost = (
         if (!nextDrawerId) {
             if (currentRoundRef.current < currentState.settings.rounds) {
                 currentRoundRef.current += 1;
-                drawerQueueRef.current = currentState.players.filter(p => p.isConnected !== false).map(p => p.id);
+                const roundQueue = buildClassicDrawerQueue(
+                    currentState.players.filter(p => p.isConnected !== false).map(p => p.id),
+                    currentRoundRef.current
+                );
+                drawerQueueRef.current = [...roundQueue];
                 nextDrawerId = popConnectedDrawer(currentState.players);
             }
             if (!nextDrawerId) {
@@ -562,22 +609,32 @@ export const useGameHost = (
         clearAllCanvases();
         const reqId = ++turnRequestIdRef.current;
         const difficulty = currentState.settings.difficulty || 'mix';
-        void fetchWordChoices(difficulty, 3, usedWordsRef.current).then((words) => {
+        const category: WordCategory = currentState.settings.category || 'Mix';
+        void fetchWordEntries(difficulty, 3, usedWordsRef.current, category).then((entries) => {
             if (turnRequestIdRef.current !== reqId || stateRef.current.currentState === 'LOBBY') {
                 return;
             }
+            const words = entries.map(e => e.word);
             // Mark all 3 offered choices used immediately so unpicked words don't bounce to the next player
             recordUsedWords(...words);
+
+            const roundOrder = buildClassicDrawerQueue(
+                stateRef.current.players.filter(p => p.isConnected !== false).map(p => p.id),
+                currentRoundRef.current
+            );
 
             setGameState(prev => ({
                 ...prev,
                 currentState: 'WORD_SELECTION',
                 currentDrawerId: nextDrawerId,
+                turnOrder: roundOrder,
                 round: currentRoundRef.current,
                 wordChoices: words,
+                wordChoiceMeta: entries,
                 timer: 30,
                 prompt: '',
                 wordToGuess: '',
+                category: category === 'Mix' ? undefined : category,
                 hint: undefined,
                 roundSummary: undefined,
                 players: prev.players.map(p => ({ ...p, hasGuessed: false, hasVoted: false })),
@@ -736,12 +793,13 @@ export const useGameHost = (
         }
         turnSettledRef.current = false;
         votesRef.current.clear();
+        lastFakeArtistRef.current = undefined;
         currentRoundRef.current = 1;
 
         const connectedIds = stateRef.current.players
             .filter(p => p.isConnected !== false)
             .map(p => p.id);
-        drawerQueueRef.current = connectedIds;
+        drawerQueueRef.current = buildClassicDrawerQueue(connectedIds, 1);
 
         const resetPlayers = stateRef.current.players.map(p => ({
             ...p,
@@ -758,8 +816,10 @@ export const useGameHost = (
             currentState: 'STARTING',
             fakeArtistId: undefined,
             currentDrawerId: undefined,
+            turnOrder: undefined,
             wordToGuess: undefined,
             wordChoices: undefined,
+            wordChoiceMeta: undefined,
             prompt: '',
             hint: undefined,
             roundSummary: undefined,
@@ -821,11 +881,35 @@ export const useGameHost = (
         const current = stateRef.current;
         const sender = current.players.find(p => p.id === senderId);
         const isDrawer = senderId === current.currentDrawerId;
+
+        if (
+            current.gameMode === 'FAKE_ARTIST' &&
+            (current.currentState === 'DRAWING' || current.currentState === 'GUESSING') &&
+            current.wordToGuess &&
+            normalizeGuessText(cleanText) === normalizeGuessText(current.wordToGuess)
+        ) {
+            setGameState(prev => ({
+                ...prev,
+                chatMessages: [
+                    ...prev.chatMessages,
+                    {
+                        id: uuidv4(),
+                        playerId: 'SYSTEM',
+                        playerName: 'System',
+                        text: `Message blocked to protect the secret word!`,
+                        type: 'SYSTEM',
+                        timestamp: Date.now()
+                    }
+                ]
+            }));
+            return;
+        }
+
         const isCorrect = Boolean(
             current.gameMode === 'CLASSIC' &&
             current.currentState === 'DRAWING' &&
             current.wordToGuess &&
-            cleanText.toLowerCase() === current.wordToGuess.trim().toLowerCase()
+            normalizeGuessText(cleanText) === normalizeGuessText(current.wordToGuess)
         );
 
         if (isCorrect) {
@@ -952,6 +1036,16 @@ export const useGameHost = (
             case 'SELECT_WORD':
                 handleWordSelectionRef.current(peerId, data.payload);
                 break;
+            case 'END_TURN':
+                if (
+                    peerId === stateRef.current.currentDrawerId &&
+                    stateRef.current.currentState === 'DRAWING' &&
+                    stateRef.current.gameMode === 'FAKE_ARTIST'
+                ) {
+                    if (timerRef.current) clearInterval(timerRef.current);
+                    startNextTurnRef.current();
+                }
+                break;
             case 'DRAW_STROKE':
                 broadcastStroke(peerId, data.payload);
                 break;
@@ -1012,6 +1106,18 @@ export const useGameHost = (
         handleDrawingSubmission,
         handleChatMessage,
         submitVote: (targetId: string) => handleVote(peerManager.myId || 'host', targetId),
+        endTurn: () => {
+            const current = stateRef.current;
+            const myId = peerManager.myId || 'host';
+            if (
+                myId === current.currentDrawerId &&
+                current.currentState === 'DRAWING' &&
+                current.gameMode === 'FAKE_ARTIST'
+            ) {
+                if (timerRef.current) clearInterval(timerRef.current);
+                startNextTurnRef.current();
+            }
+        },
         sendStroke: (stroke: DrawStroke) => broadcastStroke(peerManager.myId || 'host', stroke),
         sendStrokeBatch: (batch: StrokeBatch) => broadcastStrokeBatch(peerManager.myId || 'host', batch),
         selectWord: (word: string) => handleWordSelection(peerManager.myId || 'host', word),

@@ -16,7 +16,7 @@ import {
   resolveCompatibleTraits
 } from '../data/avatars';
 import { OFFLINE_FALLBACK_WORDS } from '../data/words';
-import { DIFFICULTY_WORDS, WORD_BANK, pickWords } from '../../api/words';
+import { DIFFICULTY_WORDS, WORD_BANK, pickWordEntries, pickWords } from '../../api/words';
 import { resolveServerIceServers } from '../../api/ice-servers';
 
 describe('AchievementManager', () => {
@@ -115,6 +115,22 @@ describe('Server wordBank', () => {
 
     expect(allDealt).toHaveLength(60);
     expect(new Set(allDealt).size).toBe(60);
+  });
+
+  test('filters by topic category, diversifies mixed hands, and uses fresh entries before LRU fallback', () => {
+    const animalHand = pickWordEntries({ category: 'Animals', difficulty: 'mix', count: 3 });
+    expect(animalHand).toHaveLength(3);
+    animalHand.forEach(item => expect(item.category).toBe('Animals'));
+
+    const mixHand = pickWordEntries({ category: 'Mix', difficulty: 'mix', count: 3 });
+    expect(mixHand).toHaveLength(3);
+    expect(new Set(mixHand.map(item => item.category)).size).toBe(3);
+
+    const almostAllEasy = DIFFICULTY_WORDS.easy.slice(0, -1);
+    const remainingFresh = DIFFICULTY_WORDS.easy[DIFFICULTY_WORDS.easy.length - 1];
+    const lruPick = pickWords({ difficulty: 'easy', count: 3, exclude: almostAllEasy });
+    expect(lruPick).toContain(remainingFresh);
+    expect(lruPick).toHaveLength(3);
   });
 });
 

@@ -102,9 +102,9 @@ const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
                 aria-label={label}
                 aria-pressed={active}
                 title={label}
-                className={`btn-icon transition-all ${
+                className={`btn-icon transition-transform ${
                     active
-                        ? 'bg-[#FFEB3B] text-black border-2 border-black shadow-[2px_2px_0px_#000] -translate-y-0.5'
+                        ? 'bg-primary text-black border-2 border-black shadow-cartoon-sm -translate-y-0.5'
                         : 'text-gray-600 hover:text-black hover:bg-gray-100 rounded-xl'
                 }`}
             >
@@ -114,7 +114,7 @@ const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
     };
 
     return (
-        <div className="w-full max-w-3xl bg-white border-[3px] border-black rounded-2xl shadow-[4px_4px_0px_#000] p-2 sm:p-3 flex flex-col gap-2 z-20">
+        <div className="w-full max-w-3xl bg-white border-[3px] border-black rounded-2xl shadow-cartoon p-2 sm:p-3 flex flex-col gap-2 z-20">
             {/* Row 1: Draw Tools | Shape Tools | History Actions */}
             <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
                 <div className="flex items-center gap-1 bg-slate-50 border-2 border-black/15 rounded-xl p-0.5">
@@ -131,7 +131,7 @@ const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
                         onClick={onUndo}
                         aria-label="Undo"
                         title="Undo (U)"
-                        className="btn-icon text-black hover:bg-gray-100 rounded-xl transition-all"
+                        className="btn-icon text-black hover:bg-gray-100 rounded-xl transition-colors"
                     >
                         <Undo2 className="w-4 h-4 sm:w-5 sm:h-5" />
                     </button>
@@ -141,7 +141,7 @@ const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
                             onClick={onRedo}
                             aria-label="Redo"
                             title="Redo (R)"
-                            className="btn-icon text-black hover:bg-gray-100 rounded-xl transition-all"
+                            className="btn-icon text-black hover:bg-gray-100 rounded-xl transition-colors"
                         >
                             <Redo2 className="w-4 h-4 sm:w-5 sm:h-5" />
                         </button>
@@ -151,7 +151,7 @@ const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
                         onClick={onClear}
                         aria-label="Clear Canvas"
                         title="Clear Canvas (C)"
-                        className="btn-icon text-red-500 hover:bg-red-100 rounded-xl transition-all"
+                        className="btn-icon text-red-500 hover:bg-red-100 rounded-xl transition-colors"
                     >
                         <Trash2 className="w-4 h-4 sm:w-5 sm:h-5" />
                     </button>
@@ -178,9 +178,9 @@ const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
                             key={p.label}
                             type="button"
                             onClick={() => setBrushSize(p.size)}
-                            className={`px-2 py-1 rounded-lg text-[11px] font-black border-2 transition-all ${
+                            className={`px-2 py-1 rounded-lg text-[11px] font-black border-2 transition-colors ${
                                 brushSize === p.size
-                                    ? 'bg-[#FFEB3B] border-black text-black'
+                                    ? 'bg-primary border-black text-black'
                                     : 'bg-white border-gray-300 text-gray-600 hover:border-black'
                             }`}
                         >
@@ -211,9 +211,9 @@ const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
                             onClick={() => selectColor(c)}
                             aria-label={`Color ${c}`}
                             aria-pressed={selected}
-                            className={`w-7 h-7 rounded-full border-2 transition-all hover:scale-110 active:scale-95 ${
+                            className={`w-7 h-7 rounded-full border-2 transition-transform hover:scale-110 active:scale-95 ${
                                 selected
-                                    ? 'border-black scale-110 shadow-[2px_2px_0px_#000]'
+                                    ? 'border-black scale-110 shadow-cartoon-sm'
                                     : 'border-gray-300 opacity-90 hover:opacity-100'
                             }`}
                             style={{ backgroundColor: c }}
@@ -224,9 +224,9 @@ const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
                 <label
                     title="Custom color"
                     aria-label="Custom color picker"
-                    className={`w-7 h-7 rounded-full border-2 cursor-pointer flex items-center justify-center transition-all hover:scale-110 ${
+                    className={`w-7 h-7 rounded-full border-2 cursor-pointer flex items-center justify-center transition-transform hover:scale-110 ${
                         isCustomColor && tool !== 'eraser'
-                            ? 'border-black scale-110 shadow-[2px_2px_0px_#000]'
+                            ? 'border-black scale-110 shadow-cartoon-sm'
                             : 'border-black/50 bg-gradient-to-tr from-pink-400 via-yellow-300 to-cyan-400'
                     }`}
                     style={isCustomColor && tool !== 'eraser' ? { backgroundColor: color } : undefined}

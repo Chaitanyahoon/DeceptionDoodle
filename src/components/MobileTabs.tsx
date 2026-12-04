@@ -13,9 +13,9 @@ const MobileTabs = ({ activeTab, onTabChange, unreadCount }: MobileTabsProps) =>
                 type="button"
                 aria-label="Game tab"
                 onClick={() => onTabChange('GAME')}
-                className={`flex flex-col items-center justify-center p-2 rounded-xl transition-all ${activeTab === 'GAME' ? 'text-black scale-110' : 'text-gray-400'}`}
+                className={`flex flex-col items-center justify-center p-2 rounded-xl transition-transform ${activeTab === 'GAME' ? 'text-black scale-110' : 'text-gray-400'}`}
             >
-                <div className={`p-2 rounded-xl border-2 ${activeTab === 'GAME' ? 'bg-yellow-300 border-black shadow-[2px_2px_0px_#000]' : 'border-transparent'}`}>
+                <div className={`p-2 rounded-xl border-2 ${activeTab === 'GAME' ? 'bg-yellow-300 border-black shadow-cartoon-sm' : 'border-transparent'}`}>
                     <Pencil size={24} strokeWidth={activeTab === 'GAME' ? 3 : 2} />
                 </div>
             </button>
@@ -24,9 +24,9 @@ const MobileTabs = ({ activeTab, onTabChange, unreadCount }: MobileTabsProps) =>
                 type="button"
                 aria-label="Chat tab"
                 onClick={() => onTabChange('CHAT')}
-                className={`flex flex-col items-center justify-center p-2 rounded-xl transition-all relative ${activeTab === 'CHAT' ? 'text-black scale-110' : 'text-gray-400'}`}
+                className={`flex flex-col items-center justify-center p-2 rounded-xl transition-transform relative ${activeTab === 'CHAT' ? 'text-black scale-110' : 'text-gray-400'}`}
             >
-                <div className={`p-2 rounded-xl border-2 ${activeTab === 'CHAT' ? 'bg-blue-300 border-black shadow-[2px_2px_0px_#000]' : 'border-transparent'}`}>
+                <div className={`p-2 rounded-xl border-2 ${activeTab === 'CHAT' ? 'bg-blue-300 border-black shadow-cartoon-sm' : 'border-transparent'}`}>
                     <MessageSquare size={24} strokeWidth={activeTab === 'CHAT' ? 3 : 2} />
                 </div>
                 {unreadCount > 0 && activeTab !== 'CHAT' && (
@@ -40,9 +40,9 @@ const MobileTabs = ({ activeTab, onTabChange, unreadCount }: MobileTabsProps) =>
                 type="button"
                 aria-label="Players tab"
                 onClick={() => onTabChange('PLAYERS')}
-                className={`flex flex-col items-center justify-center p-2 rounded-xl transition-all ${activeTab === 'PLAYERS' ? 'text-black scale-110' : 'text-gray-400'}`}
+                className={`flex flex-col items-center justify-center p-2 rounded-xl transition-transform ${activeTab === 'PLAYERS' ? 'text-black scale-110' : 'text-gray-400'}`}
             >
-                <div className={`p-2 rounded-xl border-2 ${activeTab === 'PLAYERS' ? 'bg-green-300 border-black shadow-[2px_2px_0px_#000]' : 'border-transparent'}`}>
+                <div className={`p-2 rounded-xl border-2 ${activeTab === 'PLAYERS' ? 'bg-green-300 border-black shadow-cartoon-sm' : 'border-transparent'}`}>
                     <Users size={24} strokeWidth={activeTab === 'PLAYERS' ? 3 : 2} />
                 </div>
             </button>

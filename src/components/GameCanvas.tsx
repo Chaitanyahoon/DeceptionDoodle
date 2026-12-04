@@ -607,6 +607,7 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
         <div className={`w-full h-full bg-white rounded-xl overflow-hidden relative group ${cursorClass}`}>
             <canvas
                 ref={canvasRef}
+                aria-label="Drawing canvas"
                 className="w-full h-full touch-none"
                 style={{ touchAction: 'none' }}
                 onMouseDown={startDrawing}

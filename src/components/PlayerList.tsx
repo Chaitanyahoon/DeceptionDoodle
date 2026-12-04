@@ -32,7 +32,7 @@ const PlayerList = ({ players, currentDrawerId, myId }: PlayerListProps) => {
                             key={player.id}
                             role="listitem"
                             aria-current={isDrawer ? 'true' : undefined}
-                            className={`flex items-center gap-2.5 p-2 rounded-xl transition-all
+                            className={`flex items-center gap-2.5 p-2 rounded-xl transition-colors
                                 ${isDrawer ? 'bg-yellow-50 border-2 border-yellow-500 shadow-[3px_3px_0px_#F59E0B]' : 'bg-white border-2 border-transparent hover:border-gray-100'}
                                 ${player.hasGuessed ? 'bg-green-50/70' : ''}`}
                         >

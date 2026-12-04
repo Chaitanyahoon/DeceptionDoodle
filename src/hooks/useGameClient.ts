@@ -252,6 +252,9 @@ export const useGameClient = (
         sendStroke,
         sendStrokeBatch,
         changeAvatar,
+        endTurn: () => {
+            if (hostId) peerManager.send(hostId, { type: 'END_TURN', payload: {} });
+        },
         sendUndo: () => {
             if (hostId) peerManager.send(hostId, { type: 'UNDO_STROKE', payload: {} });
         },

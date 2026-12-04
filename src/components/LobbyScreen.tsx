@@ -4,6 +4,7 @@ import { usePeer } from '../network/PeerContext';
 import { Play, Users, ArrowRight, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { AVATARS } from '../data/avatars';
+import { WORD_CATEGORIES, type WordCategory } from '../data/words';
 import AvatarSelector from './AvatarSelector';
 import BrandLogo from './BrandLogo';
 import type { GameSettings } from '../network/types';
@@ -37,9 +38,12 @@ const LobbyScreen = () => {
                 parsed?.difficulty === 'easy' || parsed?.difficulty === 'medium' || parsed?.difficulty === 'hard'
                     ? parsed.difficulty
                     : 'mix';
-            return { rounds, drawTime, gameMode, difficulty };
+            const category: WordCategory = WORD_CATEGORIES.includes(parsed?.category as WordCategory)
+                ? (parsed?.category as WordCategory)
+                : 'Mix';
+            return { rounds, drawTime, gameMode, difficulty, category };
         } catch {
-            return { rounds: 3, drawTime: 60, gameMode: 'CLASSIC', difficulty: 'mix' };
+            return { rounds: 3, drawTime: 60, gameMode: 'CLASSIC', difficulty: 'mix', category: 'Mix' };
         }
     });
 
@@ -94,7 +98,7 @@ const LobbyScreen = () => {
                     <motion.div
                         initial={{ scale: 0.94, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
-                        className="card-cartoon p-6 w-full max-w-md space-y-5 relative"
+                        className="card-cartoon p-5 sm:p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto space-y-4 relative"
                     >
                         <h2 className="text-2xl font-black text-center text-black">Room Settings</h2>
 
@@ -104,20 +108,40 @@ const LobbyScreen = () => {
                                 <div className="grid grid-cols-2 gap-2">
                                     {([
                                         { id: 'CLASSIC', label: 'Classic', hint: 'Draw & Guess (2+)' },
-                                        { id: 'FAKE_ARTIST', label: 'Fake Artist', hint: 'Catch Spy (3+)' }
+                                        { id: 'FAKE_ARTIST', label: 'Fake Artist', hint: 'Shared Topic, 1 Spy (3+)' }
                                     ] as const).map(m => (
                                         <button
                                             key={m.id}
                                             type="button"
                                             onClick={() => setSettings(s => ({ ...s, gameMode: m.id }))}
-                                            className={`py-2 px-3 rounded-xl font-black border-[3px] transition-all flex flex-col items-center leading-tight ${
+                                            className={`py-2 px-3 rounded-xl font-black border-[3px] transition-transform flex flex-col items-center leading-tight ${
                                                 (settings.gameMode || 'CLASSIC') === m.id
-                                                    ? 'bg-[#FFEB3B] border-black text-black shadow-[3px_3px_0px_#000] -translate-y-0.5'
-                                                    : 'bg-white border-black text-gray-500 hover:bg-gray-50'
+                                                    ? 'bg-primary border-black text-black shadow-[3px_3px_0px_#000] -translate-y-0.5'
+                                                    : 'bg-white border-black text-gray-600 hover:bg-gray-50'
                                             }`}
                                         >
                                             <span className="text-sm">{m.label}</span>
                                             <span className="text-[10px] font-bold opacity-75">{m.hint}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <label className="text-xs text-gray-600 font-black uppercase tracking-wider">Word Topic</label>
+                                <div className="flex flex-wrap gap-1.5">
+                                    {WORD_CATEGORIES.map(cat => (
+                                        <button
+                                            key={cat}
+                                            type="button"
+                                            onClick={() => setSettings(s => ({ ...s, category: cat }))}
+                                            className={`py-1 px-2.5 rounded-lg text-[11px] font-black border-2 border-black transition-colors ${
+                                                (settings.category || 'Mix') === cat
+                                                    ? 'bg-secondary text-black shadow-cartoon-sm'
+                                                    : 'bg-white text-gray-600 hover:bg-gray-50'
+                                            }`}
+                                        >
+                                            {cat === 'Mix' ? 'All Topics' : cat}
                                         </button>
                                     ))}
                                 </div>
@@ -136,10 +160,10 @@ const LobbyScreen = () => {
                                             key={d.id}
                                             type="button"
                                             onClick={() => setSettings(s => ({ ...s, difficulty: d.id }))}
-                                            className={`py-2 px-2 rounded-xl text-xs font-black border-[2.5px] transition-all ${
+                                            className={`py-2 px-2 rounded-xl text-xs font-black border-[2.5px] transition-colors ${
                                                 (settings.difficulty || 'mix') === d.id
-                                                    ? 'bg-[#FFEB3B] border-black text-black shadow-[2px_2px_0px_#000]'
-                                                    : 'bg-white border-black text-gray-500 hover:bg-gray-50'
+                                                    ? 'bg-primary border-black text-black shadow-cartoon-sm'
+                                                    : 'bg-white border-black text-gray-600 hover:bg-gray-50'
                                             }`}
                                         >
                                             {d.label}

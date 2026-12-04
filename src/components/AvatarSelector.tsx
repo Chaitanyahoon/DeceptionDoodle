@@ -205,12 +205,12 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSele
                     type="button"
                     onClick={() => step(-1)}
                     aria-label={`Previous ${mode}`}
-                    className="p-2.5 bg-white text-black border-[3px] border-black rounded-full hover:bg-yellow-100 active:translate-y-[1px] transition-all"
+                    className="p-2.5 bg-white text-black border-[3px] border-black rounded-full hover:bg-yellow-100 active:translate-y-[1px] transition-transform"
                 >
                     <ChevronLeft className="w-5 h-5" />
                 </button>
 
-                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-[3px] border-black flex items-center justify-center relative overflow-hidden bg-slate-50 shadow-[3px_3px_0px_#000]">
+                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-[3px] border-black flex items-center justify-center relative overflow-hidden bg-slate-50 shadow-cartoon-sm">
                     <div className="absolute inset-0 opacity-25" style={{ backgroundColor: colorHex }} />
                     <div className="w-16 h-16 sm:w-20 sm:h-20 z-10 flex items-center justify-center">
                         {mode === 'preset' ? getAvatarById(currentAvatarId).component : <DoodleAvatar traits={traits} />}
@@ -221,7 +221,7 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSele
                     type="button"
                     onClick={() => step(1)}
                     aria-label={`Next ${mode}`}
-                    className="p-2.5 bg-white text-black border-[3px] border-black rounded-full hover:bg-yellow-100 active:translate-y-[1px] transition-all"
+                    className="p-2.5 bg-white text-black border-[3px] border-black rounded-full hover:bg-yellow-100 active:translate-y-[1px] transition-transform"
                 >
                     <ChevronRight className="w-5 h-5" />
                 </button>
@@ -243,9 +243,9 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSele
                                 role="tab"
                                 aria-selected={mode === item.id}
                                 onClick={() => selectMode(item.id)}
-                                className={`py-1.5 px-1 text-[11px] font-black uppercase rounded-xl border-2 border-black transition-all ${
+                                className={`py-1.5 px-1 text-[11px] font-black uppercase rounded-xl border-2 border-black transition-colors ${
                                     mode === item.id
-                                        ? 'bg-[#FFEB3B] text-black shadow-[2px_2px_0px_#000]'
+                                        ? 'bg-primary text-black shadow-cartoon-sm'
                                         : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
                                 }`}
                             >
