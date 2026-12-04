@@ -263,45 +263,43 @@ const renderHat = (hat: AvatarHat, uid: string, suitColor: string) => {
             const bevelStroke = suitColor === '#334155' ? '#475569' : '#92400E';
             const bevelShade = suitColor === '#334155' ? '#1E293B' : '#B45309';
             return (
-                <g stroke="#111827" strokeWidth="2.4" strokeLinejoin="round">
-                    {/* Articulated dark titanium neck gorget */}
-                    <path d="M36 69 Q50 74.5 64 69 L63 77.5 Q50 81.5 37 77.5 Z" fill="#1E293B" strokeWidth="2.1" />
-                    <path d="M41.5 73 V78.5 M58.5 73 V78.5" fill="none" stroke="#64748B" strokeWidth="1.4" strokeLinecap="round" />
+                <g stroke="#111827" strokeWidth="2.6" strokeLinejoin="round">
+                    {/* Flush armored temple ear-caps matched to standard chibi head width */}
+                    <polygon points="21.5,44 25,40.5 25.5,58 22,55" fill={domeFill} />
+                    <polygon points="78.5,44 75,40.5 74.5,58 78,55" fill={domeFill} />
+                    <line x1="23.2" y1="45.5" x2="23.2" y2="53.5" stroke="#E2E8F0" strokeWidth="1.4" strokeLinecap="round" />
+                    <line x1="76.8" y1="45.5" x2="76.8" y2="53.5" stroke="#E2E8F0" strokeWidth="1.4" strokeLinecap="round" />
 
-                    {/* Flush mechanical ear-caps with slim vertical sensor vents */}
-                    <polygon points="20.5,43 24.5,39 25.5,58 21.5,55" fill={domeFill} />
-                    <polygon points="79.5,43 75.5,39 74.5,58 78.5,55" fill={domeFill} />
-                    <line x1="22.8" y1="44.5" x2="22.8" y2="53.5" stroke="#E2E8F0" strokeWidth="1.5" strokeLinecap="round" />
-                    <line x1="77.2" y1="44.5" x2="77.2" y2="53.5" stroke="#E2E8F0" strokeWidth="1.5" strokeLinecap="round" />
-
-                    {/* Sculpted anodized helmet dome tapering into angular crimson jawline */}
+                    {/* Chibi-proportioned anodized helmet shell (y: 24.5..73.5) seating flush onto chestplate */}
                     <path
                         fill={domeFill}
-                        d="M23.5 47 C23.5 13, 76.5 13, 76.5 47 L73.5 59.5 Q70 70 59.5 73.5 L54 74.8 H46 L40.5 73.5 Q30 70 26.5 59.5 Z"
+                        d="M24 47 C24 17, 76 17, 76 47 L74 59 C72 69, 62 73.5, 50 73.5 C38 73.5, 28 69, 26 59 Z"
                     />
-                    {/* Crisp temple & vertical forehead armor panel seams */}
-                    <path d="M28 31.5 L34 30.5 M72 31.5 L66 30.5 M50 20 V27.5" fill="none" stroke="#111827" strokeWidth="1.5" strokeLinecap="round" />
+                    {/* Crisp temple seams & center crest seam */}
+                    <path d="M27.5 34 L33 32.5 M72.5 34 L67 32.5 M50 24.8 V29.8" fill="none" stroke="#111827" strokeWidth="1.5" strokeLinecap="round" />
 
-                    {/* Iconic Mark-85 angular faceplate: crimson jaw reveal + chiseled chin guard */}
+                    {/* Bold, wide Mark-85 sculpted faceplate framed by crimson jaw armor */}
                     <path
                         fill={faceFill}
                         strokeWidth="2.1"
-                        d="M33.5 28.5 Q40 25 46.5 27 L48 32.5 H52 L53.5 27 Q60 25 66.5 28.5 L69.5 44 L64.5 54.5 L59 58.5 L57.5 69.5 L53 71.8 H47 L42.5 69.5 L41 58.5 L35.5 54.5 L30.5 44 Z"
+                        d="M33 32 Q39.5 28 46.2 30.2 L47.8 35.5 H52.2 L53.8 30.2 Q60.5 28 67 32 L70.5 44.5 L65.5 54 L60 57.5 L58.5 68.5 L53 71 H47 L41.5 68.5 L40 57.5 L34.5 54 L29.5 44.5 Z"
                     />
-                    {/* Faceted under-cheek bevel planes & bright vertical nasal bridge highlight */}
-                    <polygon points="31.5,44.5 41,58 36,54" fill={bevelShade} fillOpacity="0.28" stroke="none" />
-                    <polygon points="68.5,44.5 59,58 64,54" fill={bevelShade} fillOpacity="0.28" stroke="none" />
-                    <path d="M48.3 41 H51.7 L51.1 55.5 H48.9 Z" fill="#FFFFFF" fillOpacity="0.48" stroke="none" />
+                    {/* Under-cheek facet depth & clean nasal highlight */}
+                    <polygon points="30.5,45 40,57.5 35,53.8" fill={bevelShade} fillOpacity="0.26" stroke="none" />
+                    <polygon points="69.5,45 60,57.5 65,53.8" fill={bevelShade} fillOpacity="0.26" stroke="none" />
+                    <path d="M48.4 42 H51.6 L51 55.5 H49 Z" fill="#FFFFFF" fillOpacity="0.46" stroke="none" />
 
                     {/* Sharp recessed dark titanium eye sockets cleanly angled inward */}
-                    <polygon points="33,44.5 46.5,47.5 45,52.2 34.5,50" fill="#0F172A" stroke="#111827" strokeWidth="1.7" />
-                    <polygon points="67,44.5 53.5,47.5 55,52.2 65.5,50" fill="#0F172A" stroke="#111827" strokeWidth="1.7" />
+                    <polygon points="33.5,45 46,47.8 44.8,52.2 35,50.2" fill="#0F172A" stroke="#111827" strokeWidth="1.7" />
+                    <polygon points="66.5,45 54,47.8 55.2,52.2 65,50.2" fill="#0F172A" stroke="#111827" strokeWidth="1.7" />
 
-                    {/* Crisp brow seams, jaw-cheek contours & mechanical mouth vent slit */}
-                    <path d="M33 42.6 L46.8 45.8 M67 42.6 L53.2 45.8" fill="none" stroke={bevelStroke} strokeWidth="1.5" strokeLinecap="round" />
-                    <path d="M41.5 58.5 L44.5 60.5 H55.5 L58.5 58.5" fill="none" stroke={bevelShade} strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
-                    <line x1="43.5" y1="64" x2="56.5" y2="64" stroke="#111827" strokeWidth="2.3" strokeLinecap="round" />
-                    <line x1="46" y1="68.5" x2="54" y2="68.5" stroke={bevelStroke} strokeWidth="1.4" strokeLinecap="round" />
+                    {/* Crisp brow seams, lower jaw-plate trim & clean mechanical mouth vent */}
+                    <path d="M33 43.2 L46.2 46.2 M67 43.2 L53.8 46.2" fill="none" stroke={bevelStroke} strokeWidth="1.5" strokeLinecap="round" />
+                    <line x1="44" y1="63.2" x2="56" y2="63.2" stroke="#111827" strokeWidth="2.3" strokeLinecap="round" />
+                    <line x1="46.5" y1="67.5" x2="53.5" y2="67.5" stroke={bevelStroke} strokeWidth="1.35" strokeLinecap="round" />
+
+                    {/* Subtle temple curve gleam cleanly inside crimson border */}
+                    <path d="M29 35.5 Q31.5 29 37 26.5" fill="none" stroke="#FFFFFF" strokeWidth="1.7" strokeOpacity="0.45" strokeLinecap="round" />
                 </g>
             );
         }
@@ -510,10 +508,10 @@ const renderEyes = (eyes: AvatarEyes) => {
         case 'ironlights':
             return (
                 <g strokeLinejoin="round">
-                    <polygon points="34,45.5 45.6,48.1 44.4,51.4 35.1,49.5" fill="#0EA5E9" stroke="#38BDF8" strokeWidth="1.3" />
-                    <polygon points="66,45.5 54.4,48.1 55.6,51.4 64.9,49.5" fill="#0EA5E9" stroke="#38BDF8" strokeWidth="1.3" />
-                    <polygon points="35.3,46.6 44.2,48.6 43.5,50.5 36,49" fill="#FFFFFF" stroke="none" />
-                    <polygon points="64.7,46.6 55.8,48.6 56.5,50.5 64,49" fill="#FFFFFF" stroke="none" />
+                    <polygon points="34.4,45.8 45.2,48.2 44.2,51.2 35.5,49.5" fill="#0EA5E9" stroke="#38BDF8" strokeWidth="1.3" />
+                    <polygon points="65.6,45.8 54.8,48.2 55.8,51.2 64.5,49.5" fill="#0EA5E9" stroke="#38BDF8" strokeWidth="1.3" />
+                    <polygon points="35.7,46.8 43.9,48.7 43.3,50.3 36.3,49" fill="#FFFFFF" stroke="none" />
+                    <polygon points="64.3,46.8 56.1,48.7 56.7,50.3 63.7,49" fill="#FFFFFF" stroke="none" />
                 </g>
             );
         case 'spidey':
