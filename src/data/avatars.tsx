@@ -6,12 +6,22 @@ import React, { useId } from 'react';
  * Every helmet, mask, eye style, and torso armor aligns to these bounds.
  */
 export const AVATAR_SPEC = {
-    head: { x: 25, y: 26, width: 50, height: 47, rx: 22 },
-    ear: { leftX: 24, rightX: 76, y: 50, r: 5.5 },
-    eyes: { leftX: 39, rightX: 61, y: 50 },
-    mouth: { x: 50, y: 62 },
-    torso: { path: 'M17 99 C17 65, 83 65, 83 99 Z', leftX: 17, rightX: 83, topY: 73, bottomY: 99 }
+    head: { x: 27, y: 22, width: 46, height: 42, rx: 18 },
+    ear: { leftX: 25.5, rightX: 74.5, y: 44, r: 4.6 },
+    eyes: { leftX: 40, rightX: 60, y: 44 },
+    mouth: { x: 50, y: 54 },
+    neck: { x: 43.5, y: 59, width: 13, height: 10 },
+    torso: {
+        path: 'M25 99 L21 81 Q19.5 68 35 66 Q50 70 65 66 Q80.5 68 79 81 L75 99 Z',
+        leftX: 20,
+        rightX: 80,
+        topY: 66,
+        bottomY: 99
+    }
 } as const;
+
+const HEAD_ALIGN = 'translate(50, 43) scale(0.92, 0.90) translate(-50, -49.5)';
+const TORSO_DETAIL_ALIGN = 'translate(50, 82.5) scale(0.96, 1.24) translate(-50, -86)';
 
 export const AVATAR_COLORS = [
     { id: 'gold', hex: '#FCD34D', label: 'Gold' },
@@ -306,14 +316,14 @@ const renderHat = (hat: AvatarHat, uid: string, suitColor: string) => {
                     </g>
                     {/* Re-stroke canonical chibi head outline cleanly so jaw seams tuck seamlessly */}
                     <rect
-                        x={AVATAR_SPEC.head.x}
-                        y={AVATAR_SPEC.head.y}
-                        width={AVATAR_SPEC.head.width}
-                        height={AVATAR_SPEC.head.height}
-                        rx={AVATAR_SPEC.head.rx}
+                        x={25}
+                        y={26}
+                        width={50}
+                        height={47}
+                        rx={22}
                         fill="none"
                         stroke="#111827"
-                        strokeWidth="3.8"
+                        strokeWidth="4"
                     />
                 </g>
             );
@@ -599,12 +609,17 @@ const renderEyes = (eyes: AvatarEyes) => {
 const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
     const tint = (canonicalHex: string, canonicalFill: string) => tintFill(suitColor, canonicalHex, canonicalFill);
     const torsoClip = `url(#${uid}-torsoClip)`;
+    const wrapTorso = (details: React.ReactNode) => (
+        <g clipPath={torsoClip}>
+            <g transform={TORSO_DETAIL_ALIGN}>{details}</g>
+        </g>
+    );
     const torsoOutline = (
         <path
             d={AVATAR_SPEC.torso.path}
             fill="none"
             stroke="#111827"
-            strokeWidth="3.8"
+            strokeWidth="3.6"
             strokeLinecap="round"
             strokeLinejoin="round"
         />
@@ -614,19 +629,21 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
         case 'mjolnir':
             return (
                 <g>
-                    <g clipPath={torsoClip} stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
-                        <rect x="15" y="65" width="70" height="35" fill={tint('#334155', `url(#${uid}-batDark)`)} stroke="none" />
-                        <path d="M16 99 L18 73 H28.5 L24 99 Z" fill={`url(#${uid}-imRed)`} />
-                        <path d="M84 99 L82 73 H71.5 L76 99 Z" fill={`url(#${uid}-imRed)`} />
-                        <circle cx="31.5" cy="79.5" r="4" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.8" />
-                        <circle cx="68.5" cy="79.5" r="4" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.8" />
-                        <circle cx="39" cy="88" r="3.3" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.6" />
-                        <circle cx="61" cy="88" r="3.3" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.6" />
-                        <circle cx="42" cy="96" r="2.9" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.5" />
-                        <circle cx="58" cy="96" r="2.9" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.5" />
-                    </g>
+                    {wrapTorso(
+                        <g stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
+                            <rect x="15" y="65" width="70" height="35" fill={tint('#334155', `url(#${uid}-batDark)`)} stroke="none" />
+                            <path d="M16 99 L18 73 H28.5 L24 99 Z" fill={`url(#${uid}-imRed)`} />
+                            <path d="M84 99 L82 73 H71.5 L76 99 Z" fill={`url(#${uid}-imRed)`} />
+                            <circle cx="31.5" cy="79.5" r="4" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.8" />
+                            <circle cx="68.5" cy="79.5" r="4" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.8" />
+                            <circle cx="39" cy="88" r="3.3" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.6" />
+                            <circle cx="61" cy="88" r="3.3" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.6" />
+                            <circle cx="42" cy="96" r="2.9" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.5" />
+                            <circle cx="58" cy="96" r="2.9" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.5" />
+                        </g>
+                    )}
                     {torsoOutline}
-                    <g transform="translate(82, 66) rotate(-12)" stroke="#111827" strokeWidth="2.5" strokeLinejoin="round">
+                    <g transform="translate(82, 62) rotate(-12)" stroke="#111827" strokeWidth="2.5" strokeLinejoin="round">
                         <path d="M0 32 Q-5 39 1 39 Q6 39 2 32" fill="none" stroke="#78350F" strokeWidth="2.3" />
                         <rect x="-3" y="13" width="6.5" height="20" rx="2" fill="#78350F" />
                         <line x1="-3" y1="19" x2="3.5" y2="19" stroke="#451A03" strokeWidth="1.8" />
@@ -642,20 +659,22 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
         case 'vibshield':
             return (
                 <g>
-                    <g clipPath={torsoClip} stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
-                        <rect x="15" y="65" width="70" height="35" fill={tint('#2563EB', `url(#${uid}-capBlue)`)} stroke="none" />
-                        <path d="M37 81 L42 84 L47 81 M53 81 L58 84 L63 81" fill="none" stroke="#111827" strokeOpacity="0.35" strokeWidth="1.6" strokeLinecap="round" />
-                        <path d="M35 91 H65 V99 H35 Z" fill="#FFFFFF" strokeWidth="1.6" />
-                        <rect x="40" y="91" width="5" height="8" fill="#DC2626" stroke="none" />
-                        <rect x="55" y="91" width="5" height="8" fill="#DC2626" stroke="none" />
-                        <rect x="47.5" y="91" width="5" height="8" fill="#DC2626" stroke="none" />
-                        <path d="M35 91 H65 V99 H35 Z" fill="none" stroke="#111827" strokeWidth="1.8" />
-                        <line x1="33" y1="74" x2="36" y2="98" stroke="#78350F" strokeWidth="3" strokeLinecap="round" />
-                        <line x1="67" y1="74" x2="64" y2="98" stroke="#78350F" strokeWidth="3" strokeLinecap="round" />
-                        <polygon points="50,78 51.8,82 56,82.4 52.8,85 53.7,89 50,86.8 46.3,89 47.2,85 44,82.4 48.2,82" fill="#FFFFFF" stroke="#111827" strokeWidth="1.4" />
-                    </g>
+                    {wrapTorso(
+                        <g stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
+                            <rect x="15" y="65" width="70" height="35" fill={tint('#2563EB', `url(#${uid}-capBlue)`)} stroke="none" />
+                            <path d="M37 81 L42 84 L47 81 M53 81 L58 84 L63 81" fill="none" stroke="#111827" strokeOpacity="0.35" strokeWidth="1.6" strokeLinecap="round" />
+                            <path d="M35 91 H65 V99 H35 Z" fill="#FFFFFF" strokeWidth="1.6" />
+                            <rect x="40" y="91" width="5" height="8" fill="#DC2626" stroke="none" />
+                            <rect x="55" y="91" width="5" height="8" fill="#DC2626" stroke="none" />
+                            <rect x="47.5" y="91" width="5" height="8" fill="#DC2626" stroke="none" />
+                            <path d="M35 91 H65 V99 H35 Z" fill="none" stroke="#111827" strokeWidth="1.8" />
+                            <line x1="33" y1="74" x2="36" y2="98" stroke="#78350F" strokeWidth="3" strokeLinecap="round" />
+                            <line x1="67" y1="74" x2="64" y2="98" stroke="#78350F" strokeWidth="3" strokeLinecap="round" />
+                            <polygon points="50,78 51.8,82 56,82.4 52.8,85 53.7,89 50,86.8 46.3,89 47.2,85 44,82.4 48.2,82" fill="#FFFFFF" stroke="#111827" strokeWidth="1.4" />
+                        </g>
+                    )}
                     {torsoOutline}
-                    <g transform="translate(80, 77)" stroke="#111827" strokeWidth="2.4">
+                    <g transform="translate(80, 74)" stroke="#111827" strokeWidth="2.4">
                         <circle cx="0" cy="0" r="17" fill="#DC2626" />
                         <circle cx="0" cy="0" r="12.5" fill="#F8FAFC" strokeWidth="1.4" />
                         <circle cx="0" cy="0" r="8.5" fill="#DC2626" strokeWidth="1.4" />
@@ -670,18 +689,20 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
             const accentPlate = suitColor === '#334155' ? `url(#${uid}-uruSteel)` : `url(#${uid}-imGold)`;
             return (
                 <g>
-                    <g clipPath={torsoClip} stroke="#111827" strokeWidth="2" strokeLinejoin="round">
-                        <rect x="15" y="65" width="70" height="35" fill={chestFill} stroke="none" />
-                        <path d="M17 83 Q23 74 33 76 L29 85 L17 87 Z" fill={accentPlate} strokeWidth="1.7" />
-                        <path d="M83 83 Q77 74 67 76 L71 85 L83 87 Z" fill={accentPlate} strokeWidth="1.7" />
-                        <polygon points="34,77.5 42,81 40,84.8 32,81.5" fill={accentPlate} strokeWidth="1.6" />
-                        <polygon points="66,77.5 58,81 60,84.8 68,81.5" fill={accentPlate} strokeWidth="1.6" />
-                        <path d="M29 87 L39.5 91 L41.5 98 M71 87 L60.5 91 L58.5 98" fill="none" stroke="#111827" strokeOpacity="0.42" strokeWidth="1.8" strokeLinecap="round" />
-                        <circle cx="50" cy="87.5" r="8.8" fill="#1E293B" />
-                        <path d="M50 79.2 V81.6 M50 93.4 V95.8 M41.6 87.5 H44 M56 87.5 H58.4" stroke="#94A3B8" strokeWidth="1.4" strokeLinecap="round" />
-                        <circle cx="50" cy="87.5" r="6.3" fill={`url(#${uid}-arcGlow)`} stroke="#38BDF8" strokeWidth="1.4" />
-                        <polygon points="45.5,85 54.5,85 50,92" fill="#FFFFFF" stroke="#BAE6FD" strokeWidth="1" />
-                    </g>
+                    {wrapTorso(
+                        <g stroke="#111827" strokeWidth="2" strokeLinejoin="round">
+                            <rect x="15" y="65" width="70" height="35" fill={chestFill} stroke="none" />
+                            <path d="M17 83 Q23 74 33 76 L29 85 L17 87 Z" fill={accentPlate} strokeWidth="1.7" />
+                            <path d="M83 83 Q77 74 67 76 L71 85 L83 87 Z" fill={accentPlate} strokeWidth="1.7" />
+                            <polygon points="34,77.5 42,81 40,84.8 32,81.5" fill={accentPlate} strokeWidth="1.6" />
+                            <polygon points="66,77.5 58,81 60,84.8 68,81.5" fill={accentPlate} strokeWidth="1.6" />
+                            <path d="M29 87 L39.5 91 L41.5 98 M71 87 L60.5 91 L58.5 98" fill="none" stroke="#111827" strokeOpacity="0.42" strokeWidth="1.8" strokeLinecap="round" />
+                            <circle cx="50" cy="87.5" r="8.8" fill="#1E293B" />
+                            <path d="M50 79.2 V81.6 M50 93.4 V95.8 M41.6 87.5 H44 M56 87.5 H58.4" stroke="#94A3B8" strokeWidth="1.4" strokeLinecap="round" />
+                            <circle cx="50" cy="87.5" r="6.3" fill={`url(#${uid}-arcGlow)`} stroke="#38BDF8" strokeWidth="1.4" />
+                            <polygon points="45.5,85 54.5,85 50,92" fill="#FFFFFF" stroke="#BAE6FD" strokeWidth="1" />
+                        </g>
+                    )}
                     {torsoOutline}
                 </g>
             );
@@ -689,16 +710,18 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
         case 'claws':
             return (
                 <g>
-                    <g clipPath={torsoClip} stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
-                        <rect x="15" y="65" width="70" height="35" fill={tint('#FCD34D', `url(#${uid}-imGold)`)} stroke="none" />
-                        <path d="M16 99 L18 73 H29 L26 99 Z" fill={`url(#${uid}-capBlue)`} />
-                        <path d="M84 99 L82 73 H71 L74 99 Z" fill={`url(#${uid}-capBlue)`} />
-                        <polygon points="27,82 40,86 26,88" fill="#111827" stroke="none" />
-                        <polygon points="73,82 60,86 74,88" fill="#111827" stroke="none" />
-                        <rect x="35" y="94.5" width="30" height="4.5" fill="#DC2626" strokeWidth="1.6" />
-                    </g>
+                    {wrapTorso(
+                        <g stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
+                            <rect x="15" y="65" width="70" height="35" fill={tint('#FCD34D', `url(#${uid}-imGold)`)} stroke="none" />
+                            <path d="M16 99 L18 73 H29 L26 99 Z" fill={`url(#${uid}-capBlue)`} />
+                            <path d="M84 99 L82 73 H71 L74 99 Z" fill={`url(#${uid}-capBlue)`} />
+                            <polygon points="27,82 40,86 26,88" fill="#111827" stroke="none" />
+                            <polygon points="73,82 60,86 74,88" fill="#111827" stroke="none" />
+                            <rect x="35" y="94.5" width="30" height="4.5" fill="#DC2626" strokeWidth="1.6" />
+                        </g>
+                    )}
                     {torsoOutline}
-                    <g stroke="#111827" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <g transform="translate(0, -4)" stroke="#111827" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <polygon points="73,68 94,54 79,71" fill={`url(#${uid}-uruSteel)`} />
                         <polygon points="76,74 97,61 81,77" fill={`url(#${uid}-uruSteel)`} />
                         <polygon points="78,79 97,69 82,82" fill={`url(#${uid}-uruSteel)`} />
@@ -714,17 +737,19 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
         case 'vibranium':
             return (
                 <g>
-                    <g clipPath={torsoClip} stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
-                        <rect x="15" y="65" width="70" height="35" fill={tint('#334155', `url(#${uid}-batDark)`)} stroke="none" />
-                        <path d="M30 76 Q50 85 70 76" fill="none" stroke="#C084FC" strokeWidth="2.2" strokeOpacity="0.9" />
-                        <polygon points="34,75 37.5,83.5 41,76.5" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.5" />
-                        <polygon points="41.5,77.5 44.5,86 47.5,78.5" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.5" />
-                        <polygon points="48,79 50,88 52,79" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.5" />
-                        <polygon points="52.5,78.5 55.5,86 58.5,77.5" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.5" />
-                        <polygon points="59,76.5 62.5,83.5 66,75" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.5" />
-                    </g>
+                    {wrapTorso(
+                        <g stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
+                            <rect x="15" y="65" width="70" height="35" fill={tint('#334155', `url(#${uid}-batDark)`)} stroke="none" />
+                            <path d="M30 76 Q50 85 70 76" fill="none" stroke="#C084FC" strokeWidth="2.2" strokeOpacity="0.9" />
+                            <polygon points="34,75 37.5,83.5 41,76.5" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.5" />
+                            <polygon points="41.5,77.5 44.5,86 47.5,78.5" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.5" />
+                            <polygon points="48,79 50,88 52,79" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.5" />
+                            <polygon points="52.5,78.5 55.5,86 58.5,77.5" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.5" />
+                            <polygon points="59,76.5 62.5,83.5 66,75" fill={`url(#${uid}-uruSteel)`} strokeWidth="1.5" />
+                        </g>
+                    )}
                     {torsoOutline}
-                    <g stroke="#111827" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <g transform="translate(0, -4)" stroke="#111827" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <polygon points="73,68 94,54 79,71" fill={`url(#${uid}-uruSteel)`} />
                         <polygon points="76,74 97,61 81,77" fill={`url(#${uid}-uruSteel)`} />
                         <polygon points="78,79 97,69 82,82" fill={`url(#${uid}-uruSteel)`} />
@@ -736,42 +761,48 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
         case 'xstrap':
             return (
                 <g>
-                    <g clipPath={torsoClip} stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
-                        <rect x="15" y="65" width="70" height="35" fill={tint('#2563EB', `url(#${uid}-capBlue)`)} stroke="none" />
-                        <path d="M24 76 L58 99 H69 L32 74 Z" fill={`url(#${uid}-imGold)`} strokeWidth="1.8" />
-                        <rect x="28" y="94" width="44" height="5" fill={`url(#${uid}-imGold)`} strokeWidth="1.8" />
-                        <circle cx="50" cy="87" r="6.5" fill="#DC2626" stroke="#FACC15" strokeWidth="2.1" />
-                        <path d="M46.5 83.5 L53.5 90.5 M53.5 83.5 L46.5 90.5" stroke="#FACC15" strokeWidth="2.2" strokeLinecap="round" />
-                    </g>
+                    {wrapTorso(
+                        <g stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
+                            <rect x="15" y="65" width="70" height="35" fill={tint('#2563EB', `url(#${uid}-capBlue)`)} stroke="none" />
+                            <path d="M24 76 L58 99 H69 L32 74 Z" fill={`url(#${uid}-imGold)`} strokeWidth="1.8" />
+                            <rect x="28" y="94" width="44" height="5" fill={`url(#${uid}-imGold)`} strokeWidth="1.8" />
+                            <circle cx="50" cy="87" r="6.5" fill="#DC2626" stroke="#FACC15" strokeWidth="2.1" />
+                            <path d="M46.5 83.5 L53.5 90.5 M53.5 83.5 L46.5 90.5" stroke="#FACC15" strokeWidth="2.2" strokeLinecap="round" />
+                        </g>
+                    )}
                     {torsoOutline}
                 </g>
             );
         case 'cape':
             return (
                 <g>
-                    <g clipPath={torsoClip} stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
-                        <rect x="15" y="65" width="70" height="35" fill={tint('#EF4444', '#6B21A8')} stroke="none" />
-                        <path d="M35 74 L50 85 L65 74 L59 88 L50 93 L41 88 Z" fill={`url(#${uid}-imGold)`} strokeWidth="1.7" />
-                        <path d="M16 99 L18 73 H35 L25 99 Z" fill={`url(#${uid}-imRed)`} />
-                        <path d="M84 99 L82 73 H65 L75 99 Z" fill={`url(#${uid}-imRed)`} />
-                        <circle cx="30" cy="78" r="3.6" fill={`url(#${uid}-imGold)`} />
-                        <circle cx="70" cy="78" r="3.6" fill={`url(#${uid}-imGold)`} />
-                    </g>
+                    {wrapTorso(
+                        <g stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
+                            <rect x="15" y="65" width="70" height="35" fill={tint('#EF4444', '#6B21A8')} stroke="none" />
+                            <path d="M35 74 L50 85 L65 74 L59 88 L50 93 L41 88 Z" fill={`url(#${uid}-imGold)`} strokeWidth="1.7" />
+                            <path d="M16 99 L18 73 H35 L25 99 Z" fill={`url(#${uid}-imRed)`} />
+                            <path d="M84 99 L82 73 H65 L75 99 Z" fill={`url(#${uid}-imRed)`} />
+                            <circle cx="30" cy="78" r="3.6" fill={`url(#${uid}-imGold)`} />
+                            <circle cx="70" cy="78" r="3.6" fill={`url(#${uid}-imGold)`} />
+                        </g>
+                    )}
                     {torsoOutline}
                 </g>
             );
         case 'spideyweb':
             return (
                 <g>
-                    <g clipPath={torsoClip} stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
-                        <rect x="15" y="65" width="70" height="35" fill={suitColor === '#334155' ? '#1E293B' : `url(#${uid}-capBlue)`} stroke="none" />
-                        <polygon points="33,74 50,76 67,74 61,99 39,99" fill={tint('#EF4444', `url(#${uid}-imRed)`)} />
-                        <path d="M37 82 Q50 79 63 82 M40 91 Q50 88 60 91" fill="none" stroke={suitColor === '#334155' ? '#E2E8F0' : '#111827'} strokeWidth="1.1" strokeOpacity="0.45" />
-                        <ellipse cx="50" cy="86.5" rx="3.2" ry="4.5" fill={suitColor === '#334155' ? '#F8FAFC' : '#111827'} stroke="none" />
-                        <path d="M43 80 L47.5 84.5 M41 84.5 L47 86 M42 89 L47.5 87.5 M44 93 L48 89 M57 80 L52.5 84.5 M59 84.5 L53 86 M58 89 L52.5 87.5 M56 93 L52 89" stroke={suitColor === '#334155' ? '#F8FAFC' : '#111827'} strokeWidth="1.7" strokeLinecap="round" />
-                    </g>
+                    {wrapTorso(
+                        <g stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
+                            <rect x="15" y="65" width="70" height="35" fill={suitColor === '#334155' ? '#1E293B' : `url(#${uid}-capBlue)`} stroke="none" />
+                            <polygon points="33,74 50,76 67,74 61,99 39,99" fill={tint('#EF4444', `url(#${uid}-imRed)`)} />
+                            <path d="M37 82 Q50 79 63 82 M40 91 Q50 88 60 91" fill="none" stroke={suitColor === '#334155' ? '#E2E8F0' : '#111827'} strokeWidth="1.1" strokeOpacity="0.45" />
+                            <ellipse cx="50" cy="86.5" rx="3.2" ry="4.5" fill={suitColor === '#334155' ? '#F8FAFC' : '#111827'} stroke="none" />
+                            <path d="M43 80 L47.5 84.5 M41 84.5 L47 86 M42 89 L47.5 87.5 M44 93 L48 89 M57 80 L52.5 84.5 M59 84.5 L53 86 M58 89 L52.5 87.5 M56 93 L52 89" stroke={suitColor === '#334155' ? '#F8FAFC' : '#111827'} strokeWidth="1.7" strokeLinecap="round" />
+                        </g>
+                    )}
                     {torsoOutline}
-                    <g strokeLinecap="round" strokeLinejoin="round">
+                    <g transform="translate(0, -4)" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M82 69 L96 55 M82 69 L98 63 M82 69 L97 71" fill="none" stroke="#111827" strokeWidth="3.6" />
                         <path d="M82 69 L96 55 M82 69 L98 63 M82 69 L97 71" fill="none" stroke="#FFFFFF" strokeWidth="2" />
                         <path d="M87 63 Q91 64.5 91.5 69.5 M91 59 Q95 61 95.5 67 M94 56 Q97 59 97 63" fill="none" stroke="#FFFFFF" strokeWidth="1.4" />
@@ -787,13 +818,15 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
         case 'gauntlet':
             return (
                 <g>
-                    <g clipPath={torsoClip} stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
-                        <rect x="15" y="65" width="70" height="35" fill={suitColor} stroke="none" />
-                        <path d="M35 84 Q43 88 50 84 Q57 88 65 84" fill="none" stroke="#111827" strokeOpacity="0.4" strokeWidth="2.2" strokeLinecap="round" />
-                        <polygon points="24,99 30,93 38,99 45,94 55,94 62,99 70,93 76,99" fill="#7E22CE" strokeWidth="1.8" />
-                    </g>
+                    {wrapTorso(
+                        <g stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
+                            <rect x="15" y="65" width="70" height="35" fill={suitColor} stroke="none" />
+                            <path d="M35 84 Q43 88 50 84 Q57 88 65 84" fill="none" stroke="#111827" strokeOpacity="0.4" strokeWidth="2.2" strokeLinecap="round" />
+                            <polygon points="24,99 30,93 38,99 45,94 55,94 62,99 70,93 76,99" fill="#7E22CE" strokeWidth="1.8" />
+                        </g>
+                    )}
                     {torsoOutline}
-                    <g transform="translate(72, 64)" stroke="#111827" strokeWidth="2.4" strokeLinejoin="round">
+                    <g transform="translate(72, 60)" stroke="#111827" strokeWidth="2.4" strokeLinejoin="round">
                         <path d="M22 4 L27 1 M23 12 L28 12 M21 20 L26 23" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
                         <rect x="-2" y="16" width="11" height="11" rx="3" fill={suitColor} strokeWidth="2" />
                         <rect x="-1" y="6" width="20" height="16" rx="5.5" fill={suitColor} />
@@ -805,24 +838,26 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
         case 'mysticring':
             return (
                 <g>
-                    <g clipPath={torsoClip} stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
-                        <rect x="15" y="65" width="70" height="35" fill={tint('#2563EB', '#1E3A8A')} stroke="none" />
-                        <path d="M34 74 L50 83 L66 74" fill="none" stroke="#3B82F6" strokeWidth="2.5" strokeLinecap="round" />
-                        <path
-                            d="M16 99 L18 73 H38 L50 78 L62 73 H82 L84 99 H75 L71 79 L50 83 L29 79 L25 99 Z"
-                            fill={`url(#${uid}-imRed)`}
-                        />
-                        <circle cx="36" cy="77.5" r="2.2" fill={`url(#${uid}-imGold)`} strokeWidth="1.2" />
-                        <circle cx="64" cy="77.5" r="2.2" fill={`url(#${uid}-imGold)`} strokeWidth="1.2" />
-                        <circle cx="50" cy="87.5" r="6" fill={`url(#${uid}-imGold)`} strokeWidth="2" />
-                        <ellipse cx="50" cy="87.5" rx="2.8" ry="1.6" fill="#22C55E" strokeWidth="1" />
-                    </g>
-                    {/* Raised Cloak of Levitation high collar flaps subtly framing neck cleanly above torso */}
-                    <path d="M18 78 Q25 65 37 73" fill={`url(#${uid}-imRed)`} stroke="#111827" strokeWidth="2.2" strokeLinejoin="round" />
-                    <path d="M82 78 Q75 65 63 73" fill={`url(#${uid}-imRed)`} stroke="#111827" strokeWidth="2.2" strokeLinejoin="round" />
-                    <path d="M21 75 Q27 67 36 73 M79 75 Q73 67 64 73" fill="none" stroke={`url(#${uid}-imGold)`} strokeWidth="1.8" strokeLinecap="round" />
+                    {wrapTorso(
+                        <g stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
+                            <rect x="15" y="65" width="70" height="35" fill={tint('#2563EB', '#1E3A8A')} stroke="none" />
+                            <path d="M34 74 L50 83 L66 74" fill="none" stroke="#3B82F6" strokeWidth="2.5" strokeLinecap="round" />
+                            <path
+                                d="M16 99 L18 73 H38 L50 78 L62 73 H82 L84 99 H75 L71 79 L50 83 L29 79 L25 99 Z"
+                                fill={`url(#${uid}-imRed)`}
+                            />
+                            <circle cx="36" cy="77.5" r="2.2" fill={`url(#${uid}-imGold)`} strokeWidth="1.2" />
+                            <circle cx="64" cy="77.5" r="2.2" fill={`url(#${uid}-imGold)`} strokeWidth="1.2" />
+                            <circle cx="50" cy="87.5" r="6" fill={`url(#${uid}-imGold)`} strokeWidth="2" />
+                            <ellipse cx="50" cy="87.5" rx="2.8" ry="1.6" fill="#22C55E" strokeWidth="1" />
+                        </g>
+                    )}
+                    {/* Raised Cloak of Levitation collar flaps aligned cleanly to y=66 shoulders */}
+                    <path d="M21 71 Q27 60 37 67" fill={`url(#${uid}-imRed)`} stroke="#111827" strokeWidth="2.2" strokeLinejoin="round" />
+                    <path d="M79 71 Q73 60 63 67" fill={`url(#${uid}-imRed)`} stroke="#111827" strokeWidth="2.2" strokeLinejoin="round" />
+                    <path d="M23 68 Q28 62 36 67 M77 68 Q72 62 64 67" fill="none" stroke={`url(#${uid}-imGold)`} strokeWidth="1.8" strokeLinecap="round" />
                     {torsoOutline}
-                    <g transform="translate(84.5, 70) scale(0.88)">
+                    <g transform="translate(84.5, 66) scale(0.88)">
                         <circle cx="0" cy="0" r="11.5" fill="#FACC15" fillOpacity="0.24" stroke="#F59E0B" strokeWidth="2" />
                         <rect x="-7" y="-7" width="14" height="14" fill="none" stroke="#FEF08A" strokeWidth="1.8" />
                         <rect x="-7" y="-7" width="14" height="14" transform="rotate(45)" fill="none" stroke="#F59E0B" strokeWidth="1.8" />
@@ -833,17 +868,21 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
         case 'bow':
             return (
                 <g>
-                    <polygon points="14,77 10,67 18,70" fill="#EF4444" stroke="#111827" strokeWidth="1.5" strokeLinejoin="round" />
-                    <polygon points="20,76 18,66 25,69" fill="#A855F7" stroke="#111827" strokeWidth="1.5" strokeLinejoin="round" />
-                    <polygon points="26,75 26,67 31,71" fill="#38BDF8" stroke="#111827" strokeWidth="1.5" strokeLinejoin="round" />
-                    <g clipPath={torsoClip} stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
-                        <rect x="15" y="65" width="70" height="35" fill={tint('#A78BFA', '#312E81')} stroke="none" />
-                        <path d="M34 74 Q50 81 66 74" fill="none" stroke="#A78BFA" strokeWidth="2.2" strokeLinecap="round" />
-                        <line x1="28" y1="74" x2="66" y2="99" stroke="#7C3AED" strokeWidth="5" strokeLinecap="round" />
-                        <polygon points="47,83 54,86.5 47,90" fill="#F1F5F9" stroke="#111827" strokeWidth="1.5" />
+                    <g transform="translate(2, -5)">
+                        <polygon points="14,77 10,67 18,70" fill="#EF4444" stroke="#111827" strokeWidth="1.5" strokeLinejoin="round" />
+                        <polygon points="20,76 18,66 25,69" fill="#A855F7" stroke="#111827" strokeWidth="1.5" strokeLinejoin="round" />
+                        <polygon points="26,75 26,67 31,71" fill="#38BDF8" stroke="#111827" strokeWidth="1.5" strokeLinejoin="round" />
                     </g>
+                    {wrapTorso(
+                        <g stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
+                            <rect x="15" y="65" width="70" height="35" fill={tint('#A78BFA', '#312E81')} stroke="none" />
+                            <path d="M34 74 Q50 81 66 74" fill="none" stroke="#A78BFA" strokeWidth="2.2" strokeLinecap="round" />
+                            <line x1="28" y1="74" x2="66" y2="99" stroke="#7C3AED" strokeWidth="5" strokeLinecap="round" />
+                            <polygon points="47,83 54,86.5 47,90" fill="#F1F5F9" stroke="#111827" strokeWidth="1.5" />
+                        </g>
+                    )}
                     {torsoOutline}
-                    <g stroke="#111827" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                    <g transform="translate(0, -4)" stroke="#111827" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M78 55 Q98 74 78 93" fill="none" stroke="#7C3AED" strokeWidth="4.4" />
                         <line x1="78" y1="55" x2="78" y2="93" stroke="#E5E7EB" strokeWidth="1.6" />
                         <line x1="69" y1="74" x2="94" y2="74" stroke="#CBD5E1" strokeWidth="2.6" />
@@ -853,7 +892,7 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
             );
         case 'batarang':
             return (
-                <g transform="translate(81, 73) rotate(-18)" stroke="#111827" strokeWidth="2.2" strokeLinejoin="round">
+                <g transform="translate(81, 69) rotate(-18)" stroke="#111827" strokeWidth="2.2" strokeLinejoin="round">
                     <path d="M-14,8 Q-8,11 -2,9" fill="none" stroke="#94A3B8" strokeWidth="1.8" strokeLinecap="round" />
                     <path d="M-16,-3 Q-7,-9 0,-2 Q7,-9 16,-3 Q10,2 3.5,0.5 L0,6.5 L-3.5,0.5 Q-10,2 -16,-3 Z" fill={`url(#${uid}-batDark)`} />
                     <path d="M-11,-3.5 Q-5,-5.5 0,-1.5 Q5,-5.5 11,-3.5" fill="none" stroke="#94A3B8" strokeWidth="1.2" strokeLinecap="round" />
@@ -862,36 +901,40 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
         case 'batcrest':
             return (
                 <g>
-                    <g clipPath={torsoClip} stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
-                        <rect x="15" y="65" width="70" height="35" fill={tint('#334155', '#475569')} stroke="none" />
-                        <path d="M16 99 L18 73 H30 L25 99 Z" fill="#0F172A" />
-                        <path d="M84 99 L82 73 H70 L75 99 Z" fill="#0F172A" />
-                        <path d="M35 76 L50 81 L65 76" fill="none" stroke="#0F172A" strokeWidth="2.4" strokeLinecap="round" />
-                        <rect x="31" y="94.5" width="38" height="4.5" fill={`url(#${uid}-imGold)`} strokeWidth="1.7" />
-                        <line x1="42" y1="94.5" x2="42" y2="99" strokeWidth="1.5" />
-                        <line x1="58" y1="94.5" x2="58" y2="99" strokeWidth="1.5" />
-                        <ellipse cx="50" cy="85.5" rx="12" ry="6.8" fill={`url(#${uid}-imGold)`} strokeWidth="2" />
-                        <path d="M40 84.5 Q44 81 47 84 L50 80.5 L53 84 Q56 81 60 84.5 Q55.5 87 52 85.5 L50 90 L48 85.5 Q44.5 87 40 84.5 Z" fill="#111827" strokeWidth="1.1" />
-                    </g>
+                    {wrapTorso(
+                        <g stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
+                            <rect x="15" y="65" width="70" height="35" fill={tint('#334155', '#475569')} stroke="none" />
+                            <path d="M16 99 L18 73 H30 L25 99 Z" fill="#0F172A" />
+                            <path d="M84 99 L82 73 H70 L75 99 Z" fill="#0F172A" />
+                            <path d="M35 76 L50 81 L65 76" fill="none" stroke="#0F172A" strokeWidth="2.4" strokeLinecap="round" />
+                            <rect x="31" y="94.5" width="38" height="4.5" fill={`url(#${uid}-imGold)`} strokeWidth="1.7" />
+                            <line x1="42" y1="94.5" x2="42" y2="99" strokeWidth="1.5" />
+                            <line x1="58" y1="94.5" x2="58" y2="99" strokeWidth="1.5" />
+                            <ellipse cx="50" cy="85.5" rx="12" ry="6.8" fill={`url(#${uid}-imGold)`} strokeWidth="2" />
+                            <path d="M40 84.5 Q44 81 47 84 L50 80.5 L53 84 Q56 81 60 84.5 Q55.5 87 52 85.5 L50 90 L48 85.5 Q44.5 87 40 84.5 Z" fill="#111827" strokeWidth="1.1" />
+                        </g>
+                    )}
                     {torsoOutline}
                 </g>
             );
         case 'supercrest':
             return (
                 <g>
-                    <g clipPath={torsoClip} stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
-                        <rect x="15" y="65" width="70" height="35" fill={tint('#2563EB', `url(#${uid}-capBlue)`)} stroke="none" />
-                        <path d="M16 99 L18 73 H33 L24 99 Z" fill={`url(#${uid}-imRed)`} />
-                        <path d="M84 99 L82 73 H67 L76 99 Z" fill={`url(#${uid}-imRed)`} />
-                        <circle cx="31" cy="77" r="2.2" fill={`url(#${uid}-imGold)`} strokeWidth="1.2" />
-                        <circle cx="69" cy="77" r="2.2" fill={`url(#${uid}-imGold)`} strokeWidth="1.2" />
-                        <rect x="33" y="95.5" width="34" height="3.5" fill="#DC2626" strokeWidth="1.5" />
-                        <rect x="46" y="95" width="8" height="4.5" fill={`url(#${uid}-imGold)`} strokeWidth="1.3" />
-                        <g stroke="#DC2626" strokeWidth="2.4" strokeLinejoin="round">
-                            <polygon points="39.5,79 60.5,79 63.5,85 50,94.5 36.5,85" fill={`url(#${uid}-imGold)`} />
-                            <path d="M54.5 82 C48 81, 44.5 84.5, 50 86 C55.5 87.5, 52 90.5, 45.5 89" fill="none" stroke="#DC2626" strokeWidth="2.4" strokeLinecap="round" />
+                    {wrapTorso(
+                        <g stroke="#111827" strokeWidth="2.1" strokeLinejoin="round">
+                            <rect x="15" y="65" width="70" height="35" fill={tint('#2563EB', `url(#${uid}-capBlue)`)} stroke="none" />
+                            <path d="M16 99 L18 73 H33 L24 99 Z" fill={`url(#${uid}-imRed)`} />
+                            <path d="M84 99 L82 73 H67 L76 99 Z" fill={`url(#${uid}-imRed)`} />
+                            <circle cx="31" cy="77" r="2.2" fill={`url(#${uid}-imGold)`} strokeWidth="1.2" />
+                            <circle cx="69" cy="77" r="2.2" fill={`url(#${uid}-imGold)`} strokeWidth="1.2" />
+                            <rect x="33" y="95.5" width="34" height="3.5" fill="#DC2626" strokeWidth="1.5" />
+                            <rect x="46" y="95" width="8" height="4.5" fill={`url(#${uid}-imGold)`} strokeWidth="1.3" />
+                            <g stroke="#DC2626" strokeWidth="2.4" strokeLinejoin="round">
+                                <polygon points="39.5,79 60.5,79 63.5,85 50,94.5 36.5,85" fill={`url(#${uid}-imGold)`} />
+                                <path d="M54.5 82 C48 81, 44.5 84.5, 50 86 C55.5 87.5, 52 90.5, 45.5 89" fill="none" stroke="#DC2626" strokeWidth="2.4" strokeLinecap="round" />
+                            </g>
                         </g>
-                    </g>
+                    )}
                     {torsoOutline}
                 </g>
             );
@@ -947,11 +990,18 @@ export const DoodleAvatar: React.FC<{ traits: AvatarTraits }> = ({ traits }) => 
         if (traits.hat === 'spideymask') return tintFill(suitColor, '#EF4444', `url(#${uid}-imRed)`);
         if (traits.hat === 'panther') return tintFill(suitColor, '#334155', `url(#${uid}-batDark)`);
         if (traits.hat === 'hulkhair' || traits.colorIndex === 12) return '#22C55E';
-        if (traits.hat === 'none') return suitColor;
         return '#FAD6B8';
     };
 
+    const getNeckFill = (): string => {
+        if (traits.hat === 'ironhelm') return '#1E293B';
+        if (FULL_MASK_HATS.has(traits.hat)) return getHeadFill();
+        if (traits.hat === 'hulkhair' || traits.colorIndex === 12) return '#16A34A';
+        return '#E5B896';
+    };
+
     const headFill = getHeadFill();
+    const neckFill = getNeckFill();
     const showEars = !COVERED_EAR_HATS.has(traits.hat);
     const showCheeks = traits.hat === 'none';
     const eyesOverHat =
@@ -995,87 +1045,101 @@ export const DoodleAvatar: React.FC<{ traits: AvatarTraits }> = ({ traits }) => 
                     <stop offset="100%" stopColor="#A855F7" stopOpacity="0.2" />
                 </linearGradient>
                 <clipPath id={`${uid}-headClip`}>
-                    <rect
-                        x={AVATAR_SPEC.head.x}
-                        y={AVATAR_SPEC.head.y}
-                        width={AVATAR_SPEC.head.width}
-                        height={AVATAR_SPEC.head.height}
-                        rx={AVATAR_SPEC.head.rx}
-                    />
+                    <rect x={25} y={26} width={50} height={47} rx={22} />
                 </clipPath>
                 <clipPath id={`${uid}-torsoClip`}>
                     <path d={AVATAR_SPEC.torso.path} />
                 </clipPath>
             </defs>
 
-            {/* Canonical Hero Suit Bust anchored to AVATAR_SPEC.torso */}
+            {/* Canonical V-Taper Hero Bust (shoulders 20..80 tapering cleanly to 25..75) */}
+            <g clipPath={`url(#${uid}-torsoClip)`}>
+                <path d={AVATAR_SPEC.torso.path} fill={suitColor} />
+                {/* Default Hero athletic V-collar, pectoral contour & utility belt */}
+                <path d="M34 66 L50 76.5 L66 66" fill="none" stroke="#1E293B" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M29 80 Q39 83.5 47 80.5 M71 80 Q61 83.5 53 80.5" fill="none" stroke="#111827" strokeWidth="1.9" strokeOpacity="0.26" strokeLinecap="round" />
+                {traits.gear === 'none' && (
+                    <>
+                        <rect x="24" y="92" width="52" height="5" fill="#1E293B" />
+                        <rect x="45.5" y="91" width="9" height="7" rx="1.4" fill="#E2E8F0" stroke="#111827" strokeWidth="1.6" />
+                    </>
+                )}
+            </g>
             <path
                 d={AVATAR_SPEC.torso.path}
-                fill={suitColor}
+                fill="none"
                 stroke="#111827"
-                strokeWidth="3.8"
+                strokeWidth="3.6"
                 strokeLinecap="round"
                 strokeLinejoin="round"
             />
-            <path d="M35 74 L50 82 L65 74" fill="none" stroke="#111827" strokeWidth="2.2" strokeOpacity="0.38" strokeLinecap="round" />
-            {traits.gear === 'none' && (
-                <path d="M26 94 H74" fill="none" stroke="#111827" strokeWidth="2.2" strokeOpacity="0.28" strokeLinecap="round" />
-            )}
 
-            {/* Ears (only when not covered by cowl/helmet) */}
-            {showEars && (
-                <>
-                    <circle cx={AVATAR_SPEC.ear.leftX} cy={AVATAR_SPEC.ear.y} r={AVATAR_SPEC.ear.r} fill={headFill} stroke="#111827" strokeWidth="3.2" />
-                    <circle cx={AVATAR_SPEC.ear.rightX} cy={AVATAR_SPEC.ear.y} r={AVATAR_SPEC.ear.r} fill={headFill} stroke="#111827" strokeWidth="3.2" />
-                </>
-            )}
-
-            {/* Unified Chibi Hero Head shared by ALL 15 characters */}
+            {/* Anatomical Neck Collar Join */}
             <rect
-                x={AVATAR_SPEC.head.x}
-                y={AVATAR_SPEC.head.y}
-                width={AVATAR_SPEC.head.width}
-                height={AVATAR_SPEC.head.height}
-                rx={AVATAR_SPEC.head.rx}
-                fill={headFill}
+                x={AVATAR_SPEC.neck.x}
+                y={AVATAR_SPEC.neck.y}
+                width={AVATAR_SPEC.neck.width}
+                height={AVATAR_SPEC.neck.height}
+                rx="4"
+                fill={neckFill}
                 stroke="#111827"
-                strokeWidth="3.8"
+                strokeWidth="2.6"
             />
 
-            {/* Soft Top-Left Highlight (unmasked heads) */}
-            {!FULL_MASK_HATS.has(traits.hat) && (
-                <path
-                    d="M35 33 Q45 29 57 32"
-                    fill="none"
-                    stroke="#FFFFFF"
-                    strokeOpacity="0.55"
-                    strokeWidth="2.6"
-                    strokeLinecap="round"
+            {/* Canonical Hero Head & Facial Features aligned cleanly onto AVATAR_SPEC */}
+            <g transform={HEAD_ALIGN}>
+                {showEars && (
+                    <>
+                        <circle cx={24} cy={50} r={5.4} fill={headFill} stroke="#111827" strokeWidth="3.4" />
+                        <circle cx={76} cy={50} r={5.4} fill={headFill} stroke="#111827" strokeWidth="3.4" />
+                    </>
+                )}
+
+                <rect
+                    x={25}
+                    y={26}
+                    width={50}
+                    height={47}
+                    rx={22}
+                    fill={headFill}
+                    stroke="#111827"
+                    strokeWidth="4"
                 />
-            )}
 
-            {/* Subtle Cheeks for bare Default Hero */}
-            {showCheeks && (
-                <>
-                    <ellipse cx="33" cy="58" rx="4" ry="2.2" fill="#FB7185" fillOpacity="0.4" />
-                    <ellipse cx="67" cy="58" rx="4" ry="2.2" fill="#FB7185" fillOpacity="0.4" />
-                </>
-            )}
+                {!FULL_MASK_HATS.has(traits.hat) && (
+                    <path
+                        d="M35 33 Q45 29 57 32"
+                        fill="none"
+                        stroke="#FFFFFF"
+                        strokeOpacity="0.55"
+                        strokeWidth="2.6"
+                        strokeLinecap="round"
+                    />
+                )}
 
-            {renderMouth(traits.hat)}
+                {showCheeks && (
+                    <>
+                        <ellipse cx="33" cy="58" rx="4" ry="2.2" fill="#FB7185" fillOpacity="0.45" />
+                        <ellipse cx="67" cy="58" rx="4" ry="2.2" fill="#FB7185" fillOpacity="0.45" />
+                    </>
+                )}
 
-            {renderMaskBase(traits.hat, uid, suitColor)}
-            {eyesOverHat ? (
-                <>
-                    {renderHat(traits.hat, uid, suitColor)}
-                    {renderEyes(traits.eyes)}
-                </>
-            ) : (
-                <>
-                    {renderEyes(traits.eyes)}
-                    {renderHat(traits.hat, uid, suitColor)}
-                </>
-            )}
+                {renderMouth(traits.hat)}
+
+                {renderMaskBase(traits.hat, uid, suitColor)}
+                {eyesOverHat ? (
+                    <>
+                        {renderHat(traits.hat, uid, suitColor)}
+                        {renderEyes(traits.eyes)}
+                    </>
+                ) : (
+                    <>
+                        {renderEyes(traits.eyes)}
+                        {renderHat(traits.hat, uid, suitColor)}
+                    </>
+                )}
+            </g>
+
             {renderGear(traits.gear, uid, suitColor)}
         </svg>
     );
