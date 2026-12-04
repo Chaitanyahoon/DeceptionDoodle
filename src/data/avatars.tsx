@@ -257,46 +257,57 @@ const renderHat = (hat: AvatarHat, uid: string, suitColor: string) => {
     const tint = (canonicalHex: string, canonicalFill: string) => tintFill(suitColor, canonicalHex, canonicalFill);
 
     switch (hat) {
-        case 'ironhelm':
+        case 'ironhelm': {
+            const domeFill = tint('#EF4444', `url(#${uid}-imRed)`);
+            const faceFill = suitColor === '#334155' ? `url(#${uid}-uruSteel)` : `url(#${uid}-imGold)`;
+            const bevelStroke = suitColor === '#334155' ? '#475569' : '#92400E';
+            const bevelShade = suitColor === '#334155' ? '#1E293B' : '#B45309';
             return (
-                <g stroke="#111827" strokeWidth="2.6" strokeLinejoin="round">
-                    {/* Armored steel/suit neck gorget bridging helmet smoothly to chestplate */}
+                <g stroke="#111827" strokeWidth="2.5" strokeLinejoin="round">
+                    {/* Articulated dark titanium neck gorget with twin armor pistons */}
                     <path d="M35 69 Q50 75 65 69 L64 78 Q50 82 36 78 Z" fill={tint('#EF4444', '#7F1D1D')} strokeWidth="2.2" />
+                    <path d="M40 73 V79 M60 73 V79" fill="none" stroke="#1E293B" strokeWidth="1.7" strokeLinecap="round" />
 
-                    {/* Swept metallic temple ear-guards */}
-                    <polygon points="19.5,44 24,38 25,60 20.5,56" fill={tint('#EF4444', `url(#${uid}-imRed)`)} />
-                    <polygon points="80.5,44 76,38 75,60 79.5,56" fill={tint('#EF4444', `url(#${uid}-imRed)`)} />
-                    <line x1="22" y1="45" x2="22" y2="55" stroke="#CBD5E1" strokeWidth="1.7" strokeLinecap="round" />
-                    <line x1="78" y1="45" x2="78" y2="55" stroke="#CBD5E1" strokeWidth="1.7" strokeLinecap="round" />
+                    {/* Sculpted temple ear-pods with metallic silver thruster/sensor vents */}
+                    <polygon points="19,43 24,37 25.5,60 20,56" fill={domeFill} />
+                    <polygon points="81,43 76,37 74.5,60 80,56" fill={domeFill} />
+                    <circle cx="22.3" cy="49" r="2.2" fill={faceFill} strokeWidth="1.2" />
+                    <circle cx="77.7" cy="49" r="2.2" fill={faceFill} strokeWidth="1.2" />
 
-                    {/* Generous sculpted crimson/suit-tinted Mark-VII helmet dome */}
+                    {/* Anodized Mark-85 helmet dome with temple panel seams */}
                     <path
-                        fill={tint('#EF4444', `url(#${uid}-imRed)`)}
-                        d="M23 48 C23 13, 77 13, 77 48 L74 63 C71 71, 61 74.5, 50 74.5 C39 74.5, 29 71, 26 63 Z"
+                        fill={domeFill}
+                        d="M23 48 C23 10.5, 77 10.5, 77 48 L74 63 C71 71, 61 74.5, 50 74.5 C39 74.5, 29 71, 26 63 Z"
                     />
+                    <path d="M27.5 31 L34.5 29 M72.5 31 L65.5 29" fill="none" stroke="#111827" strokeWidth="1.5" strokeLinecap="round" />
 
-                    {/* Sculpted diamond-tapered champagne-gold (or brushed steel for Obsidian War Machine) faceplate */}
+                    {/* Sculpted angular diamond-tapered faceplate with 3D cheek plane bevels */}
                     <path
-                        fill={suitColor === '#334155' ? `url(#${uid}-uruSteel)` : `url(#${uid}-imGold)`}
+                        fill={faceFill}
                         strokeWidth="2.1"
-                        d="M35 28 Q40 24.5 45.5 27 L47.5 34 L52.5 34 L54.5 27 Q60 24.5 65 28 L69 43 L65 53.5 L59 57.5 L57 68 L52.5 71.5 L47.5 71.5 L43 68 L41 57.5 L35 53.5 L31 43 Z"
+                        d="M35 28 Q40 24.2 45.5 27 L47.5 33.5 L52.5 33.5 L54.5 27 Q60 24.2 65 28 L69.5 43 L65 53.5 L59 58 L57 68 L52.5 71.8 L47.5 71.8 L43 68 L41 58 L35 53.5 L30.5 43 Z"
                     />
+                    {/* Faceted under-cheek shadow planes for geometric armor depth */}
+                    <polygon points="31.5,43.5 41,57.5 35.5,53.5" fill={bevelShade} fillOpacity="0.28" stroke="none" />
+                    <polygon points="68.5,43.5 59,57.5 64.5,53.5" fill={bevelShade} fillOpacity="0.28" stroke="none" />
 
                     {/* Recessed dark titanium eye sockets cleanly behind Arc Eyes */}
-                    <polygon points="32.5,44.5 46.5,48 45,54 33.5,51.5" fill="#0F172A" stroke="#111827" strokeWidth="1.8" />
-                    <polygon points="67.5,44.5 53.5,48 55,54 66.5,51.5" fill="#0F172A" stroke="#111827" strokeWidth="1.8" />
+                    <polygon points="32.5,44.2 46.5,48 45,54.2 33.5,51.5" fill="#0F172A" stroke="#111827" strokeWidth="1.8" />
+                    <polygon points="67.5,44.2 53.5,48 55,54.2 66.5,51.5" fill="#0F172A" stroke="#111827" strokeWidth="1.8" />
 
-                    {/* Subtle armor plane bevels & clean horizontal Tony Stark jaw vent */}
-                    <path d="M32.5 43 L46.5 47 M67.5 43 L53.5 47" fill="none" stroke="#92400E" strokeWidth="1.6" strokeLinecap="round" />
-                    <path d="M40.5 58 L44 61.5 M59.5 58 L56 61.5" fill="none" stroke="#B45309" strokeWidth="1.4" strokeLinecap="round" />
-                    <line x1="43" y1="64.5" x2="57" y2="64.5" stroke="#111827" strokeWidth="2.2" strokeLinecap="round" />
-                    <line x1="45" y1="68.8" x2="55" y2="68.8" stroke="#92400E" strokeWidth="1.4" strokeLinecap="round" />
+                    {/* Crisp brow ridges, nose bridge plate, jaw-step & mechanical mouth vent */}
+                    <path d="M32.2 42.5 L46.5 46.6 M67.8 42.5 L53.5 46.6" fill="none" stroke={bevelStroke} strokeWidth="1.6" strokeLinecap="round" />
+                    <path d="M46.5 36.5 L50 38.5 L53.5 36.5" fill="none" stroke={bevelStroke} strokeWidth="1.3" strokeLinecap="round" />
+                    <path d="M40.5 58 L44 61.5 L56 61.5 L59.5 58" fill="none" stroke={bevelShade} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                    <line x1="42.5" y1="64.8" x2="57.5" y2="64.8" stroke="#111827" strokeWidth="2.3" strokeLinecap="round" />
+                    <line x1="45.5" y1="69" x2="54.5" y2="69" stroke={bevelStroke} strokeWidth="1.4" strokeLinecap="round" />
 
-                    {/* Glossy highlights neatly inside crimson dome & center gold brow */}
-                    <path d="M35 25.5 Q45 23 55 24" fill="none" stroke="#FFFFFF" strokeWidth="1.9" strokeOpacity="0.5" strokeLinecap="round" />
-                    <path d="M48 45 L52 45 L51 55 L49 55 Z" fill="#FEF9C3" fillOpacity="0.45" stroke="none" />
+                    {/* Anodized dome gleam cleanly inside upper-left curve + vertical faceplate nose highlight */}
+                    <path d="M31 28.5 Q37 22 46 21.8" fill="none" stroke="#FFFFFF" strokeWidth="1.8" strokeOpacity="0.48" strokeLinecap="round" />
+                    <path d="M48.2 44.5 L51.8 44.5 L51 55 L49 55 Z" fill="#FFFFFF" fillOpacity="0.45" stroke="none" />
                 </g>
             );
+        }
         case 'thorwing':
             return (
                 <g stroke="#111827" strokeWidth="2.6" strokeLinejoin="round">
@@ -501,11 +512,13 @@ const renderEyes = (eyes: AvatarEyes) => {
             );
         case 'ironlights':
             return (
-                <g stroke="#0284C7" strokeWidth="1.2" strokeLinejoin="round">
-                    <polygon points="32.5,44.5 46.5,48 45,54 33.5,51.5" fill="#38BDF8" />
-                    <polygon points="67.5,44.5 53.5,48 55,54 66.5,51.5" fill="#38BDF8" />
-                    <polygon points="34.5,46.2 44.5,48.8 43.8,52.2 35,50.5" fill="#FFFFFF" stroke="none" />
-                    <polygon points="65.5,46.2 55.5,48.8 56.2,52.2 65,50.5" fill="#FFFFFF" stroke="none" />
+                <g strokeLinejoin="round">
+                    <polygon points="32.5,44.2 46.5,48 45,54.2 33.5,51.5" fill="#0EA5E9" stroke="#38BDF8" strokeWidth="1.8" />
+                    <polygon points="67.5,44.2 53.5,48 55,54.2 66.5,51.5" fill="#0EA5E9" stroke="#38BDF8" strokeWidth="1.8" />
+                    <polygon points="34,45.8 45,48.8 44,52.6 34.8,50.5" fill="#E0F2FE" stroke="none" />
+                    <polygon points="66,45.8 55,48.8 56,52.6 65.2,50.5" fill="#E0F2FE" stroke="none" />
+                    <polygon points="35.5,47.2 43.2,49.4 42.7,51.3 36,49.8" fill="#FFFFFF" stroke="none" />
+                    <polygon points="64.5,47.2 56.8,49.4 57.3,51.3 64,49.8" fill="#FFFFFF" stroke="none" />
                 </g>
             );
         case 'spidey':
@@ -638,21 +651,28 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
                     </g>
                 </g>
             );
-        case 'arcreactor':
+        case 'arcreactor': {
+            const chestFill = tint('#EF4444', `url(#${uid}-imRed)`);
+            const accentPlate = suitColor === '#334155' ? `url(#${uid}-uruSteel)` : `url(#${uid}-imGold)`;
             return (
                 <g stroke="#111827" strokeWidth="2.3" strokeLinejoin="round">
-                    {/* Heroic broad Mark-VII armored shoulder pauldrons & chestplate */}
-                    <path d="M13 99 L17 78 L34 73 L50 77 L66 73 L83 78 L87 99 Z" fill={tint('#EF4444', `url(#${uid}-imRed)`)} />
-                    {/* Sculpted gold shoulder trim & torso armor ribbing */}
-                    <polygon points="21,80 39,81 36,89 19,88" fill={`url(#${uid}-imGold)`} strokeWidth="1.8" />
-                    <polygon points="79,80 61,81 64,89 81,88" fill={`url(#${uid}-imGold)`} strokeWidth="1.8" />
-                    <path d="M35 89 L42 98 M65 89 L58 98" fill="none" stroke="#111827" strokeOpacity="0.4" strokeWidth="2" strokeLinecap="round" />
-                    {/* Titanium bezel & glowing hexagonal/triangular Arc Reactor */}
-                    <circle cx="50" cy="87" r="9.5" fill="#1E293B" />
-                    <circle cx="50" cy="87" r="7" fill="#0284C7" stroke="#38BDF8" strokeWidth="1.5" />
-                    <polygon points="45,84.2 55,84.2 50,92" fill="#FFFFFF" stroke="#BAE6FD" strokeWidth="1.2" />
+                    {/* Heroic broad Mark-85 armored torso & segmented shoulder pauldrons */}
+                    <path d="M12 99 L15.5 78 Q22 72 34 73 L50 77 L66 73 Q78 72 84.5 78 L88 99 Z" fill={chestFill} />
+                    {/* Articulated shoulder pauldrons & pectoral accent plates */}
+                    <path d="M15 80 Q24 72 35 74 L33 81 L17 85 Z" fill={accentPlate} strokeWidth="1.7" />
+                    <path d="M85 80 Q76 72 65 74 L67 81 L83 85 Z" fill={accentPlate} strokeWidth="1.7" />
+                    <polygon points="21,82 39,81.5 36.5,89.5 18.5,89" fill={accentPlate} strokeWidth="1.8" />
+                    <polygon points="79,82 61,81.5 63.5,89.5 81.5,89" fill={accentPlate} strokeWidth="1.8" />
+                    {/* Ribbed Stark torso paneling */}
+                    <path d="M35 89.5 L40.5 98 M65 89.5 L59.5 98 M42 96 H58" fill="none" stroke="#111827" strokeOpacity="0.45" strokeWidth="1.9" strokeLinecap="round" />
+                    {/* Titanium bezel with radial stator notches & glowing Arc Reactor */}
+                    <circle cx="50" cy="86.5" r="9.8" fill="#1E293B" />
+                    <path d="M50 77 V80 M50 93 V96 M40.5 86.5 H43.5 M56.5 86.5 H59.5" stroke="#94A3B8" strokeWidth="1.6" strokeLinecap="round" />
+                    <circle cx="50" cy="86.5" r="7.1" fill={`url(#${uid}-arcGlow)`} stroke="#38BDF8" strokeWidth="1.5" />
+                    <polygon points="44.8,83.8 55.2,83.8 50,92" fill="#FFFFFF" stroke="#BAE6FD" strokeWidth="1.1" />
                 </g>
             );
+        }
         case 'claws':
             return (
                 <g>
@@ -922,9 +942,15 @@ export const DoodleAvatar: React.FC<{ traits: AvatarTraits }> = ({ traits }) => 
         <svg viewBox="0 0 100 100" className="w-full h-full select-none" aria-hidden="true">
             <defs>
                 <linearGradient id={`${uid}-imRed`} x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#EF4444" />
-                    <stop offset="100%" stopColor="#991B1B" />
+                    <stop offset="0%" stopColor="#F87171" />
+                    <stop offset="45%" stopColor="#DC2626" />
+                    <stop offset="100%" stopColor="#7F1D1D" />
                 </linearGradient>
+                <radialGradient id={`${uid}-arcGlow`} cx="50%" cy="45%" r="55%">
+                    <stop offset="0%" stopColor="#FFFFFF" />
+                    <stop offset="45%" stopColor="#38BDF8" />
+                    <stop offset="100%" stopColor="#0369A1" />
+                </radialGradient>
                 <linearGradient id={`${uid}-imGold`} x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stopColor="#FEF08A" />
                     <stop offset="55%" stopColor="#FACC15" />
