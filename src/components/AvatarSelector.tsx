@@ -6,10 +6,17 @@ import {
     AVATAR_GEAR,
     AVATAR_HATS,
     DoodleAvatar,
+    EYE_CATEGORIES,
+    GEAR_CATEGORIES,
+    HAT_CATEGORIES,
     encodeAvatarTraits,
     getAvatarById,
+    getCompatibleEyes,
+    isEyeCompatibleWithHat,
     parseAvatarTraits,
     randomizeAvatarTraits,
+    resolveCompatibleTraits,
+    type AvatarCategoryGroup,
     type AvatarTraits
 } from '../data/avatars';
 import { ChevronLeft, ChevronRight, Shuffle } from 'lucide-react';
@@ -75,9 +82,39 @@ const GEAR_LABELS: Record<(typeof AVATAR_GEAR)[number], string> = {
 
 const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSelect, compact = false }) => {
     const [mode, setMode] = useState<SelectorMode>('preset');
+    const [subCategory, setSubCategory] = useState<string>('all');
     const { name, traits } = parseAvatarTraits(currentAvatarId);
     const presetIndex = AVATARS.findIndex(a => a.id === currentAvatarId);
     const colorHex = AVATAR_COLORS[traits.colorIndex]?.hex || AVATAR_COLORS[0].hex;
+
+    const selectMode = (nextMode: SelectorMode) => {
+        setMode(nextMode);
+        setSubCategory('all');
+    };
+
+    const activeCategoryConfig: {
+        field: 'hat' | 'eyes' | 'gear';
+        groups: readonly AvatarCategoryGroup<string>[];
+        labels: Record<string, string>;
+        allItems: readonly string[];
+    } | null =
+        mode === 'hat'
+            ? { field: 'hat', groups: HAT_CATEGORIES, labels: HAT_LABELS, allItems: AVATAR_HATS }
+            : mode === 'eyes'
+              ? { field: 'eyes', groups: EYE_CATEGORIES, labels: EYE_LABELS, allItems: AVATAR_EYES }
+              : mode === 'gear'
+                ? { field: 'gear', groups: GEAR_CATEGORIES, labels: GEAR_LABELS, allItems: AVATAR_GEAR }
+                : null;
+
+    const visibleCategoryItems = activeCategoryConfig
+        ? subCategory === 'all'
+            ? activeCategoryConfig.allItems
+            : activeCategoryConfig.groups.find(g => g.id === subCategory)?.items ?? activeCategoryConfig.allItems
+        : [];
+
+    const applyTraitUpdate = (patch: Partial<AvatarTraits>) => {
+        onSelect(encodeAvatarTraits(resolveCompatibleTraits({ ...traits, ...patch })));
+    };
 
     const cycleTrait = <T,>(list: readonly T[], current: T, dir: -1 | 1): T => {
         const idx = list.indexOf(current);
@@ -93,17 +130,24 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSele
             return;
         }
 
-        const nextTraits: AvatarTraits = { ...traits };
         if (mode === 'color') {
-            nextTraits.colorIndex = (traits.colorIndex + dir + AVATAR_COLORS.length) % AVATAR_COLORS.length;
-        } else if (mode === 'hat') {
-            nextTraits.hat = cycleTrait(AVATAR_HATS, traits.hat, dir);
-        } else if (mode === 'eyes') {
-            nextTraits.eyes = cycleTrait(AVATAR_EYES, traits.eyes, dir);
-        } else if (mode === 'gear') {
-            nextTraits.gear = cycleTrait(AVATAR_GEAR, traits.gear, dir);
+            applyTraitUpdate({ colorIndex: (traits.colorIndex + dir + AVATAR_COLORS.length) % AVATAR_COLORS.length });
+            return;
         }
-        onSelect(encodeAvatarTraits(nextTraits));
+
+        if (mode === 'hat') {
+            const pool = visibleCategoryItems as readonly AvatarTraits['hat'][];
+            applyTraitUpdate({ hat: cycleTrait(pool, traits.hat, dir) });
+        } else if (mode === 'eyes') {
+            const compatibleInCategory = (visibleCategoryItems as readonly AvatarTraits['eyes'][]).filter(eye =>
+                isEyeCompatibleWithHat(traits.hat, eye)
+            );
+            const pool = compatibleInCategory.length > 0 ? compatibleInCategory : getCompatibleEyes(traits.hat);
+            applyTraitUpdate({ eyes: cycleTrait(pool, traits.eyes, dir) });
+        } else if (mode === 'gear') {
+            const pool = visibleCategoryItems as readonly AvatarTraits['gear'][];
+            applyTraitUpdate({ gear: cycleTrait(pool, traits.gear, dir) });
+        }
     };
 
     const randomize = () => {
@@ -198,7 +242,7 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSele
                                 type="button"
                                 role="tab"
                                 aria-selected={mode === item.id}
-                                onClick={() => setMode(item.id)}
+                                onClick={() => selectMode(item.id)}
                                 className={`py-1.5 px-1 text-[11px] font-black uppercase rounded-xl border-2 border-black transition-all ${
                                     mode === item.id
                                         ? 'bg-[#FFEB3B] text-black shadow-[2px_2px_0px_#000]'
@@ -218,13 +262,81 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSele
                                     type="button"
                                     title={c.label}
                                     aria-label={`Color ${c.label}`}
-                                    onClick={() => onSelect(encodeAvatarTraits({ ...traits, colorIndex: idx }))}
+                                    onClick={() => applyTraitUpdate({ colorIndex: idx })}
                                     className={`w-6 h-6 rounded-full border-2 border-black transition-transform ${
                                         traits.colorIndex === idx ? 'scale-110 ring-2 ring-black' : 'hover:scale-105'
                                     }`}
                                     style={{ backgroundColor: c.hex }}
                                 />
                             ))}
+                        </div>
+                    )}
+
+                    {activeCategoryConfig && (
+                        <div className="space-y-1.5 pt-0.5" aria-label={`${mode} category selector`}>
+                            <div className="flex flex-wrap justify-center gap-1">
+                                <button
+                                    key="all"
+                                    type="button"
+                                    aria-pressed={subCategory === 'all'}
+                                    onClick={() => setSubCategory('all')}
+                                    className={`px-2 py-0.5 text-[10px] font-black uppercase rounded-lg border-2 border-black ${
+                                        subCategory === 'all'
+                                            ? 'bg-[#93C5FD] text-black shadow-[1.5px_1.5px_0px_#000]'
+                                            : 'bg-white text-gray-700 hover:bg-gray-100'
+                                    }`}
+                                >
+                                    All
+                                </button>
+                                {activeCategoryConfig.groups.map(group => (
+                                    <button
+                                        key={group.id}
+                                        type="button"
+                                        aria-pressed={subCategory === group.id}
+                                        onClick={() => setSubCategory(group.id)}
+                                        className={`px-2 py-0.5 text-[10px] font-black uppercase rounded-lg border-2 border-black ${
+                                            subCategory === group.id
+                                                ? 'bg-[#93C5FD] text-black shadow-[1.5px_1.5px_0px_#000]'
+                                                : 'bg-white text-gray-700 hover:bg-gray-100'
+                                        }`}
+                                    >
+                                        {group.label}
+                                    </button>
+                                ))}
+                            </div>
+
+                            <div className="flex flex-wrap justify-center gap-1.5 max-h-24 overflow-y-auto py-0.5 px-1">
+                                {visibleCategoryItems.map(item => {
+                                    const compatible =
+                                        activeCategoryConfig.field !== 'eyes' ||
+                                        isEyeCompatibleWithHat(traits.hat, item as AvatarTraits['eyes']);
+                                    const selected = traits[activeCategoryConfig.field] === item;
+                                    const label = activeCategoryConfig.labels[item] || item;
+
+                                    return (
+                                        <button
+                                            key={item}
+                                            type="button"
+                                            disabled={!compatible}
+                                            title={
+                                                compatible
+                                                    ? label
+                                                    : `${label} is blocked by ${HAT_LABELS[traits.hat]} to avoid overlap`
+                                            }
+                                            onClick={() => applyTraitUpdate({ [activeCategoryConfig.field]: item } as Partial<AvatarTraits>)}
+                                            className={`px-2 py-1 text-[10px] font-black rounded-lg border-2 border-black ${
+                                                selected
+                                                    ? 'bg-[#FFEB3B] text-black shadow-[1.5px_1.5px_0px_#000]'
+                                                    : compatible
+                                                      ? 'bg-white text-black hover:bg-yellow-50'
+                                                      : 'bg-gray-100 text-gray-400 opacity-45 cursor-not-allowed'
+                                            }`}
+                                        >
+                                            {label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
                         </div>
                     )}
                 </div>

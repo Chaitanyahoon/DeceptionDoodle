@@ -130,6 +130,39 @@ const PRESET_DEFS: Array<{ id: string; name: string; traits: AvatarTraits }> = [
     { id: 'super-hero', name: 'Superman', traits: { colorIndex: 11, hat: 'supercurl', eyes: 'heatvision', gear: 'supercrest' } }
 ];
 
+export interface AvatarCategoryGroup<T extends string> {
+    id: string;
+    label: string;
+    items: readonly T[];
+}
+
+export const HAT_CATEGORIES: readonly AvatarCategoryGroup<AvatarHat>[] = [
+    { id: 'clean', label: 'Clean', items: ['none'] },
+    { id: 'hair', label: 'Hair & Brows', items: ['herohair', 'supercurl', 'stormcrown', 'hulkhair'] },
+    {
+        id: 'cowl',
+        label: 'Cowls & Helms',
+        items: ['caphelm', 'thorwing', 'lokihorns', 'wolvie', 'opticcowl', 'magneto', 'batcowl']
+    },
+    { id: 'mask', label: 'Full Masks', items: ['ironhelm', 'spideymask', 'panther'] }
+] as const;
+
+export const EYE_CATEGORIES: readonly AvatarCategoryGroup<AvatarEyes>[] = [
+    { id: 'classic', label: 'Classic', items: ['happy', 'wink', 'sus'] },
+    { id: 'power', label: 'Power & Glow', items: ['ironlights', 'spidey', 'thunder', 'mysticglow', 'heatvision'] },
+    { id: 'visor', label: 'Visors & Gear', items: ['rubyvisor', 'visor', 'shades', 'eyepatch'] }
+] as const;
+
+export const GEAR_CATEGORIES: readonly AvatarCategoryGroup<AvatarGear>[] = [
+    { id: 'suit', label: 'Suit Only', items: ['none'] },
+    { id: 'chest', label: 'Chest & Capes', items: ['arcreactor', 'xstrap', 'cape', 'batcrest', 'supercrest'] },
+    {
+        id: 'righthand',
+        label: 'Right-Hand Gear',
+        items: ['mjolnir', 'vibshield', 'claws', 'vibranium', 'spideyweb', 'gauntlet', 'mysticring', 'bow', 'batarang']
+    }
+] as const;
+
 const FULL_MASK_HATS: ReadonlySet<AvatarHat> = new Set(['ironhelm', 'spideymask', 'panther']);
 const COVERED_EAR_HATS: ReadonlySet<AvatarHat> = new Set([
     'ironhelm',
@@ -143,24 +176,53 @@ const COVERED_EAR_HATS: ReadonlySet<AvatarHat> = new Set([
     'magneto'
 ]);
 
-const CHEEK_COWL_HATS: ReadonlySet<AvatarHat> = new Set([
-    'batcowl',
+const EYEWEAR_BLOCKED_HATS: ReadonlySet<AvatarHat> = new Set([
+    'ironhelm',
+    'spideymask',
+    'panther',
+    'caphelm',
+    'thorwing',
+    'lokihorns',
+    'wolvie',
     'opticcowl',
     'magneto',
-    'caphelm',
-    'spideymask',
-    'panther'
+    'batcowl'
 ]);
-const HELMET_SOCKET_EYES: readonly AvatarEyes[] = [
-    'happy',
-    'wink',
-    'sus',
+const VISOR_EYES: ReadonlySet<AvatarEyes> = new Set(['visor', 'rubyvisor']);
+const IRON_SOCKET_EYES: ReadonlySet<AvatarEyes> = new Set([
     'ironlights',
-    'spidey',
     'thunder',
     'mysticglow',
-    'heatvision'
-];
+    'heatvision',
+    'sus',
+    'happy',
+    'wink'
+]);
+
+export const isEyeCompatibleWithHat = (hat: AvatarHat, eyes: AvatarEyes): boolean => {
+    if (hat === 'ironhelm') return IRON_SOCKET_EYES.has(eyes);
+    if (FULL_MASK_HATS.has(hat)) return !VISOR_EYES.has(eyes) && eyes !== 'shades' && eyes !== 'eyepatch';
+    if (EYEWEAR_BLOCKED_HATS.has(hat)) return eyes !== 'shades' && eyes !== 'eyepatch';
+    return true;
+};
+
+export const getCompatibleEyes = (hat: AvatarHat): readonly AvatarEyes[] =>
+    AVATAR_EYES.filter(eye => isEyeCompatibleWithHat(hat, eye));
+
+export const resolveCompatibleTraits = (traits: AvatarTraits): AvatarTraits => {
+    if (isEyeCompatibleWithHat(traits.hat, traits.eyes)) return traits;
+
+    const fallbackEye: AvatarEyes =
+        traits.hat === 'ironhelm'
+            ? 'ironlights'
+            : traits.hat === 'spideymask' || traits.hat === 'panther'
+              ? 'spidey'
+              : traits.hat === 'opticcowl'
+                ? 'rubyvisor'
+                : 'sus';
+
+    return { ...traits, eyes: fallbackEye };
+};
 
 const pickRandom = <T,>(items: readonly T[]): T =>
     items[Math.floor(Math.random() * items.length)];
@@ -171,12 +233,7 @@ const pickRandom = <T,>(items: readonly T[]): T =>
 export const randomizeAvatarTraits = (current?: AvatarTraits): AvatarTraits => {
     const hatPool = AVATAR_HATS.filter(h => h !== 'none' && (!current || h !== current.hat));
     const hat = pickRandom(hatPool.length > 0 ? hatPool : AVATAR_HATS.filter(h => h !== 'none'));
-    const eyesPool =
-        hat === 'ironhelm'
-            ? HELMET_SOCKET_EYES
-            : CHEEK_COWL_HATS.has(hat)
-              ? AVATAR_EYES.filter(e => e !== 'shades' && e !== 'eyepatch')
-              : AVATAR_EYES;
+    const eyesPool = getCompatibleEyes(hat);
     const gearPool = AVATAR_GEAR.filter(g => g !== 'none' && (!current || g !== current.gear));
     const gear = pickRandom(gearPool.length > 0 ? gearPool : AVATAR_GEAR.filter(g => g !== 'none'));
 
@@ -432,8 +489,8 @@ const renderHat = (hat: AvatarHat, uid: string, suitColor: string) => {
         case 'magneto':
             return (
                 <g stroke="#111827" strokeWidth="2.6" strokeLinejoin="round">
-                    {/* Shimmering magnetic arcs, silver temple locks & sculpted crimson/violet helmet */}
-                    <path d="M16.5 34 Q12.5 44 17 54 M83.5 34 Q87.5 44 83 54" fill="none" stroke="#C084FC" strokeWidth="1.6" strokeOpacity="0.88" strokeLinecap="round" />
+                    {/* Shimmering magnetic arcs confined to head zone + sculpted crimson/violet helmet */}
+                    <path d="M17 31.5 Q13.5 40.5 17.5 49.5 M83 31.5 Q86.5 40.5 82.5 49.5" fill="none" stroke="#C084FC" strokeWidth="1.6" strokeOpacity="0.88" strokeLinecap="round" />
                     <path d="M24 52 Q19.5 58.5 24.5 64 L28.5 60 Z" fill="#E2E8F0" />
                     <path d="M76 52 Q80.5 58.5 75.5 64 L71.5 60 Z" fill="#E2E8F0" />
                     <path
@@ -566,18 +623,18 @@ const renderEyes = (eyes: AvatarEyes) => {
             );
         case 'rubyvisor':
             return (
-                <g stroke="#111827" strokeWidth="2.5" strokeLinejoin="round">
-                    {/* Gold/quartz Cyclops wrap-around ruby optic visor with crimson energy slit */}
-                    <rect x="24" y="42.5" width="52" height="14" rx="5.5" fill="#EF4444" fillOpacity="0.28" stroke="none" />
-                    <circle cx="25.5" cy="49.5" r="3.5" fill="#FACC15" />
-                    <circle cx="74.5" cy="49.5" r="3.5" fill="#FACC15" />
-                    <circle cx="25.5" cy="49.5" r="1.2" fill="#FEF08A" stroke="none" />
-                    <circle cx="74.5" cy="49.5" r="1.2" fill="#FEF08A" stroke="none" />
-                    <rect x="26" y="43.5" width="48" height="12" rx="4" fill="#FACC15" />
-                    <line x1="29.5" y1="44.8" x2="70.5" y2="44.8" stroke="#FEF9C3" strokeWidth="1.3" strokeLinecap="round" />
-                    <rect x="28.5" y="45.8" width="43" height="7.5" rx="2.5" fill="#B91C1C" strokeWidth="1.6" />
-                    <rect x="29.5" y="47.2" width="41" height="4.4" rx="1.5" fill="#EF4444" stroke="none" />
-                    <line x1="31.5" y1="49.1" x2="68.5" y2="49.1" stroke="#FFFFFF" strokeOpacity="0.92" strokeWidth="1.9" strokeLinecap="round" />
+                <g stroke="#111827" strokeWidth="2.4" strokeLinejoin="round">
+                    {/* Gold/quartz wrap-around ruby optic visor fitted cleanly to brow/temple width */}
+                    <rect x="26" y="42.5" width="48" height="14" rx="5.5" fill="#EF4444" fillOpacity="0.28" stroke="none" />
+                    <circle cx="27.5" cy="49.5" r="3" fill="#FACC15" />
+                    <circle cx="72.5" cy="49.5" r="3" fill="#FACC15" />
+                    <circle cx="27.5" cy="49.5" r="1.1" fill="#FEF08A" stroke="none" />
+                    <circle cx="72.5" cy="49.5" r="1.1" fill="#FEF08A" stroke="none" />
+                    <rect x="27.5" y="43.5" width="45" height="12" rx="4" fill="#FACC15" />
+                    <line x1="30.5" y1="44.8" x2="69.5" y2="44.8" stroke="#FEF9C3" strokeWidth="1.3" strokeLinecap="round" />
+                    <rect x="29.8" y="45.8" width="40.4" height="7.5" rx="2.5" fill="#B91C1C" strokeWidth="1.6" />
+                    <rect x="30.8" y="47.2" width="38.4" height="4.4" rx="1.5" fill="#EF4444" stroke="none" />
+                    <line x1="32.5" y1="49.1" x2="67.5" y2="49.1" stroke="#FFFFFF" strokeOpacity="0.92" strokeWidth="1.9" strokeLinecap="round" />
                 </g>
             );
         case 'thunder':
@@ -673,7 +730,7 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
                         </g>
                     )}
                     {torsoOutline}
-                    <g transform="translate(82, 62) rotate(-12)" stroke="#111827" strokeWidth="2.5" strokeLinejoin="round">
+                    <g transform="translate(86, 70) scale(0.76) rotate(-8)" stroke="#111827" strokeWidth="2.5" strokeLinejoin="round">
                         <path d="M0 32 Q-5 39 1 39 Q6 39 2 32" fill="none" stroke="#78350F" strokeWidth="2.3" />
                         <rect x="-3" y="13" width="6.5" height="20" rx="2" fill="#78350F" />
                         <line x1="-3" y1="19" x2="3.5" y2="19" stroke="#451A03" strokeWidth="1.8" />
@@ -682,8 +739,8 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
                         <polygon points="-13,-3 13,-3 16,1 16,12 13,16 -13,16 -16,12 -16,1" fill={`url(#${uid}-uruSteel)`} />
                         <polygon points="-11,-1 11,-1 13,2 -13,2" fill="#F1F5F9" stroke="none" opacity="0.88" />
                         <path d="M-5 8 L5 8 M0 3.5 L0 12.5 M-3.5 5.5 L3.5 10.5 M3.5 5.5 L-3.5 10.5" stroke="#38BDF8" strokeWidth="1.5" strokeLinecap="round" />
-                        <path d="M11 -6 L17 -12 L13.5 -5.5 L19.5 -8.5 M-8 -6 L-12 -11 L-6 -7.5 L-9 -13" fill="none" stroke="#38BDF8" strokeWidth="2.2" strokeLinecap="round" />
-                        <path d="M11.5 -6 L17 -12 M-8 -6 L-11.5 -10.5" fill="none" stroke="#FFFFFF" strokeWidth="1" strokeLinecap="round" />
+                        <path d="M9 -5 L13.5 -10 L10.5 -5 L14.5 -7.5 M-8 -5 L-11.5 -10 L-6 -6.5 L-8.5 -11" fill="none" stroke="#38BDF8" strokeWidth="2.2" strokeLinecap="round" />
+                        <path d="M9.5 -5 L13.5 -10 M-8 -5 L-11 -9.5" fill="none" stroke="#FFFFFF" strokeWidth="1" strokeLinecap="round" />
                     </g>
                 </g>
             );
@@ -711,7 +768,7 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
                         </g>
                     )}
                     {torsoOutline}
-                    <g transform="translate(80, 74)" stroke="#111827" strokeWidth="2.4">
+                    <g transform="translate(84, 79) scale(0.84)" stroke="#111827" strokeWidth="2.4">
                         <circle cx="0" cy="0" r="17" fill="#DC2626" />
                         <circle cx="0" cy="0" r="12.5" fill="#F8FAFC" strokeWidth="1.4" />
                         <circle cx="0" cy="0" r="8.5" fill="#DC2626" strokeWidth="1.4" />
@@ -765,18 +822,18 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
                         </g>
                     )}
                     {torsoOutline}
-                    <g transform="translate(0, -4)" stroke="#111827" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M90.5 52 Q95 56.5 96.5 62 M87.5 57.5 Q92 61.5 93 66" fill="none" stroke="#E2E8F0" strokeWidth="1.35" strokeOpacity="0.82" />
-                        <polygon points="73,68 94,54 79,71" fill={`url(#${uid}-uruSteel)`} />
-                        <polygon points="76,74 97,61 81,77" fill={`url(#${uid}-uruSteel)`} />
-                        <polygon points="78,79 97,69 82,82" fill={`url(#${uid}-uruSteel)`} />
-                        <line x1="77" y1="65" x2="92" y2="56" stroke="#FFFFFF" strokeWidth="1.1" strokeOpacity="0.85" />
-                        <line x1="80" y1="71" x2="95" y2="62" stroke="#FFFFFF" strokeWidth="1.1" strokeOpacity="0.85" />
-                        <line x1="82" y1="76" x2="95" y2="70" stroke="#FFFFFF" strokeWidth="1.1" strokeOpacity="0.85" />
-                        <rect x="70" y="68" width="11" height="14" rx="4" fill="#1D4ED8" strokeWidth="2.2" />
-                        <rect x="71.2" y="68.8" width="2.4" height="3.2" rx="0.8" fill="#CBD5E1" stroke="#0F172A" strokeWidth="0.9" />
-                        <rect x="74.4" y="69.2" width="2.4" height="3.2" rx="0.8" fill="#CBD5E1" stroke="#0F172A" strokeWidth="0.9" />
-                        <rect x="77.5" y="70" width="2.4" height="3.2" rx="0.8" fill="#CBD5E1" stroke="#0F172A" strokeWidth="0.9" />
+                    <g transform="translate(0, 4)" stroke="#111827" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M89.5 56 Q93.5 60 94.5 65 M87 60.5 Q90.5 64 91.5 68" fill="none" stroke="#E2E8F0" strokeWidth="1.35" strokeOpacity="0.82" />
+                        <polygon points="75,69 92.5,57.5 81,72" fill={`url(#${uid}-uruSteel)`} />
+                        <polygon points="78,74 95,63.5 83,77" fill={`url(#${uid}-uruSteel)`} />
+                        <polygon points="80,79 95,71 84,82" fill={`url(#${uid}-uruSteel)`} />
+                        <line x1="79" y1="66.5" x2="90.5" y2="59.5" stroke="#FFFFFF" strokeWidth="1.1" strokeOpacity="0.85" />
+                        <line x1="82" y1="71.5" x2="93.2" y2="64.5" stroke="#FFFFFF" strokeWidth="1.1" strokeOpacity="0.85" />
+                        <line x1="84" y1="76.5" x2="93.2" y2="71.8" stroke="#FFFFFF" strokeWidth="1.1" strokeOpacity="0.85" />
+                        <rect x="73" y="69" width="10.5" height="13.5" rx="3.8" fill="#1D4ED8" strokeWidth="2.2" />
+                        <rect x="74.2" y="69.8" width="2.2" height="3" rx="0.8" fill="#CBD5E1" stroke="#0F172A" strokeWidth="0.9" />
+                        <rect x="77.2" y="70.2" width="2.2" height="3" rx="0.8" fill="#CBD5E1" stroke="#0F172A" strokeWidth="0.9" />
+                        <rect x="80.2" y="71" width="2.2" height="3" rx="0.8" fill="#CBD5E1" stroke="#0F172A" strokeWidth="0.9" />
                     </g>
                 </g>
             );
@@ -796,13 +853,15 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
                         </g>
                     )}
                     {torsoOutline}
-                    <g transform="translate(0, -4)" stroke="#111827" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <polygon points="73,68 94,54 79,71" fill={`url(#${uid}-uruSteel)`} />
-                        <polygon points="76,74 97,61 81,77" fill={`url(#${uid}-uruSteel)`} />
-                        <polygon points="78,79 97,69 82,82" fill={`url(#${uid}-uruSteel)`} />
-                        <line x1="77" y1="64.5" x2="92.5" y2="55.5" stroke="#E9D5FF" strokeWidth="1.5" strokeOpacity="0.95" />
-                        <line x1="80" y1="70.5" x2="95.5" y2="61.5" stroke="#C084FC" strokeWidth="1.4" strokeOpacity="0.95" />
-                        <line x1="82.5" y1="76" x2="95.5" y2="69.5" stroke="#C084FC" strokeWidth="1.4" strokeOpacity="0.95" />
+                    <g transform="translate(0, 4)" stroke="#111827" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <polygon points="75,69 92.5,57.5 81,72" fill={`url(#${uid}-uruSteel)`} />
+                        <polygon points="78,74 95,63.5 83,77" fill={`url(#${uid}-uruSteel)`} />
+                        <polygon points="80,79 95,71 84,82" fill={`url(#${uid}-uruSteel)`} />
+                        <line x1="79" y1="66" x2="91" y2="59" stroke="#E9D5FF" strokeWidth="1.5" strokeOpacity="0.95" />
+                        <line x1="82" y1="71" x2="93.5" y2="64.5" stroke="#C084FC" strokeWidth="1.4" strokeOpacity="0.95" />
+                        <line x1="84" y1="76.5" x2="93.5" y2="71.8" stroke="#C084FC" strokeWidth="1.4" strokeOpacity="0.95" />
+                        <rect x="73" y="69" width="10.5" height="13" rx="3.8" fill={tint('#334155', '#1E293B')} strokeWidth="2.1" />
+                        <path d="M74.5 72.5 H82 M74.5 76 H82" fill="none" stroke="#C084FC" strokeWidth="1.35" strokeOpacity="0.9" />
                     </g>
                 </g>
             );
@@ -877,10 +936,10 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
                         </g>
                     )}
                     {torsoOutline}
-                    <g transform="translate(0, -4)" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M82 69 L96 55 M82 69 L98 63 M82 69 L97 71" fill="none" stroke="#111827" strokeWidth="3.6" />
-                        <path d="M82 69 L96 55 M82 69 L98 63 M82 69 L97 71" fill="none" stroke="#FFFFFF" strokeWidth="2.1" />
-                        <path d="M86 64.5 Q90.5 66 91 70 M90 60 Q94.5 62 95 67.5 M93.5 56 Q97 59.5 97 63.5" fill="none" stroke="#FFFFFF" strokeWidth="1.5" />
+                    <g transform="translate(1, 5)" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M82 69 L94.5 57 M82 69 L96.5 64 M82 69 L95.5 72" fill="none" stroke="#111827" strokeWidth="3.4" />
+                        <path d="M82 69 L94.5 57 M82 69 L96.5 64 M82 69 L95.5 72" fill="none" stroke="#FFFFFF" strokeWidth="2" />
+                        <path d="M85.5 65 Q89.5 66.5 90 70 M89.5 61 Q93.5 63 94 67.5 M92.5 57.5 Q95.5 60.5 95.5 64" fill="none" stroke="#FFFFFF" strokeWidth="1.4" />
                         <path
                             d="M75 76 L75 70 L78 63.5 L80 68.5 L83 68.5 L85 63.5 L87 70 L84 77 Z"
                             fill={tint('#EF4444', `url(#${uid}-imRed)`)}
@@ -904,8 +963,8 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
                         </g>
                     )}
                     {torsoOutline}
-                    <g transform="translate(72, 60)" stroke="#111827" strokeWidth="2.4" strokeLinejoin="round">
-                        <path d="M21 3 L27 -1 M23 12 L28.5 12 M21 21 L27 25" fill="none" stroke="#FEF08A" strokeWidth="2.5" strokeLinecap="round" />
+                    <g transform="translate(74.5, 67) scale(0.88)" stroke="#111827" strokeWidth="2.4" strokeLinejoin="round">
+                        <path d="M21 3 L26 -1 M23 12 L27 12 M21 21 L26 24.5" fill="none" stroke="#FEF08A" strokeWidth="2.5" strokeLinecap="round" />
                         <path d="M20 7 Q23.5 12 20 17" fill="none" stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round" />
                         <rect x="-2" y="16" width="11" height="11" rx="3" fill={suitColor} strokeWidth="2" />
                         <rect x="-1" y="6" width="20" height="16" rx="5.5" fill={suitColor} />
@@ -938,7 +997,7 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
                     <path d="M79 71 Q73 60 63 67" fill={`url(#${uid}-imRed)`} stroke="#111827" strokeWidth="2.2" strokeLinejoin="round" />
                     <path d="M23 68 Q28 62 36 67 M77 68 Q72 62 64 67" fill="none" stroke={`url(#${uid}-imGold)`} strokeWidth="1.8" strokeLinecap="round" />
                     {torsoOutline}
-                    <g transform="translate(84.5, 66) scale(0.92)">
+                    <g transform="translate(86.5, 75) scale(0.82)">
                         <circle cx="0" cy="0" r="12.5" fill="#EA580C" fillOpacity="0.22" stroke="#F59E0B" strokeWidth="1.4" strokeDasharray="2.2 1.8" />
                         <circle cx="0" cy="0" r="9.8" fill="#FACC15" fillOpacity="0.26" stroke="#F59E0B" strokeWidth="1.8" />
                         <rect x="-6.5" y="-6.5" width="13" height="13" fill="none" stroke="#FEF08A" strokeWidth="1.7" />
@@ -966,19 +1025,19 @@ const renderGear = (gear: AvatarGear, uid: string, suitColor: string) => {
                         </g>
                     )}
                     {torsoOutline}
-                    <g transform="translate(0, -4)" stroke="#111827" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M78 55 Q98 74 78 93" fill="none" stroke="#7C3AED" strokeWidth="4.4" />
-                        <circle cx="78" cy="55" r="2.2" fill="#CBD5E1" strokeWidth="1.4" />
-                        <circle cx="78" cy="93" r="2.2" fill="#CBD5E1" strokeWidth="1.4" />
-                        <line x1="78" y1="55" x2="78" y2="93" stroke="#E5E7EB" strokeWidth="1.5" />
-                        <line x1="69" y1="74" x2="94" y2="74" stroke="#CBD5E1" strokeWidth="2.6" />
-                        <polygon points="90,70.5 98,74 90,77.5" fill="#A855F7" />
+                    <g stroke="#111827" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M80 62 Q96 77 80 92" fill="none" stroke="#7C3AED" strokeWidth="4.1" />
+                        <circle cx="80" cy="62" r="2" fill="#CBD5E1" strokeWidth="1.3" />
+                        <circle cx="80" cy="92" r="2" fill="#CBD5E1" strokeWidth="1.3" />
+                        <line x1="80" y1="62" x2="80" y2="92" stroke="#E5E7EB" strokeWidth="1.4" />
+                        <line x1="73" y1="77" x2="94" y2="77" stroke="#CBD5E1" strokeWidth="2.4" />
+                        <polygon points="90.5,73.8 97.5,77 90.5,80.2" fill="#A855F7" />
                     </g>
                 </g>
             );
         case 'batarang':
             return (
-                <g transform="translate(81, 69) rotate(-18)" stroke="#111827" strokeWidth="2.2" strokeLinejoin="round">
+                <g transform="translate(85.5, 76) scale(0.82) rotate(-15)" stroke="#111827" strokeWidth="2.2" strokeLinejoin="round">
                     <path d="M-19,3.5 Q-9,8.5 1,4" fill="none" stroke="#CBD5E1" strokeWidth="1.4" strokeOpacity="0.58" strokeLinecap="round" />
                     <path d="M-14,8 Q-8,11 -2,9" fill="none" stroke="#94A3B8" strokeWidth="1.8" strokeLinecap="round" />
                     <path d="M-16,-3 Q-7,-9 0,-2 Q7,-9 16,-3 Q10,2 3.5,0.5 L0,6.5 L-3.5,0.5 Q-10,2 -16,-3 Z" fill={`url(#${uid}-batDark)`} />
@@ -1102,7 +1161,13 @@ export const DoodleAvatar: React.FC<{ traits: AvatarTraits }> = ({ traits }) => 
     const showCheeks = traits.hat === 'none';
     const eyesOverHat =
         traits.hat === 'ironhelm' ||
-        (traits.hat === 'opticcowl' && (traits.eyes === 'rubyvisor' || traits.eyes === 'visor'));
+        (!FULL_MASK_HATS.has(traits.hat) && VISOR_EYES.has(traits.eyes));
+    const renderedEyes =
+        traits.hat === 'ironhelm' && traits.eyes !== 'ironlights' ? (
+            <g clipPath={`url(#${uid}-ironSocketClip)`}>{renderEyes(traits.eyes)}</g>
+        ) : (
+            renderEyes(traits.eyes)
+        );
 
     return (
         <svg viewBox="0 0 100 100" className="w-full h-full select-none" aria-hidden="true">
@@ -1145,6 +1210,10 @@ export const DoodleAvatar: React.FC<{ traits: AvatarTraits }> = ({ traits }) => 
                 </clipPath>
                 <clipPath id={`${uid}-torsoClip`}>
                     <path d={AVATAR_SPEC.torso.path} />
+                </clipPath>
+                <clipPath id={`${uid}-ironSocketClip`}>
+                    <polygon points="33.5,45.2 46,48 44.8,52.4 35,50.4" />
+                    <polygon points="66.5,45.2 54,48 55.2,52.4 65,50.4" />
                 </clipPath>
             </defs>
 
@@ -1226,11 +1295,11 @@ export const DoodleAvatar: React.FC<{ traits: AvatarTraits }> = ({ traits }) => 
                 {eyesOverHat ? (
                     <>
                         {renderHat(traits.hat, uid, suitColor)}
-                        {renderEyes(traits.eyes)}
+                        {renderedEyes}
                     </>
                 ) : (
                     <>
-                        {renderEyes(traits.eyes)}
+                        {renderedEyes}
                         {renderHat(traits.hat, uid, suitColor)}
                     </>
                 )}

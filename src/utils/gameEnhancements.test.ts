@@ -5,10 +5,15 @@ import {
   AVATAR_EYES,
   AVATAR_GEAR,
   AVATAR_HATS,
+  EYE_CATEGORIES,
+  GEAR_CATEGORIES,
+  HAT_CATEGORIES,
   encodeAvatarTraits,
   getAvatarById,
+  isEyeCompatibleWithHat,
   parseAvatarTraits,
-  randomizeAvatarTraits
+  randomizeAvatarTraits,
+  resolveCompatibleTraits
 } from '../data/avatars';
 import { OFFLINE_FALLBACK_WORDS } from '../data/words';
 import { DIFFICULTY_WORDS, WORD_BANK, pickWords } from '../../api/words';
@@ -187,6 +192,7 @@ describe('Modular avatars', () => {
       expect(AVATAR_COLORS[rolled.colorIndex]).toBeDefined();
       expect(rolled.hat).not.toBe('none');
       expect(rolled.gear).not.toBe('none');
+      expect(isEyeCompatibleWithHat(rolled.hat, rolled.eyes)).toBe(true);
       if (rolled.hat === 'ironhelm') {
         expect(blockedForIronHelm.has(rolled.eyes)).toBe(false);
       }
@@ -194,5 +200,34 @@ describe('Modular avatars', () => {
         expect(blockedForCowls.has(rolled.eyes)).toBe(false);
       }
     }
+  });
+
+  test('custom build categories partition all traits and resolve hat/eye conflicts', () => {
+    const flatHats = HAT_CATEGORIES.flatMap(c => c.items);
+    const flatEyes = EYE_CATEGORIES.flatMap(c => c.items);
+    const flatGear = GEAR_CATEGORIES.flatMap(c => c.items);
+
+    expect(new Set(flatHats)).toEqual(new Set(AVATAR_HATS));
+    expect(flatHats.length).toBe(AVATAR_HATS.length);
+    expect(new Set(flatEyes)).toEqual(new Set(AVATAR_EYES));
+    expect(flatEyes.length).toBe(AVATAR_EYES.length);
+    expect(new Set(flatGear)).toEqual(new Set(AVATAR_GEAR));
+    expect(flatGear.length).toBe(AVATAR_GEAR.length);
+
+    expect(isEyeCompatibleWithHat('ironhelm', 'spidey')).toBe(false);
+    expect(isEyeCompatibleWithHat('spideymask', 'rubyvisor')).toBe(false);
+    expect(isEyeCompatibleWithHat('batcowl', 'shades')).toBe(false);
+    expect(isEyeCompatibleWithHat('opticcowl', 'rubyvisor')).toBe(true);
+    expect(isEyeCompatibleWithHat('herohair', 'eyepatch')).toBe(true);
+
+    expect(resolveCompatibleTraits({ colorIndex: 0, hat: 'ironhelm', eyes: 'shades', gear: 'mjolnir' }).eyes).toBe(
+      'ironlights'
+    );
+    expect(resolveCompatibleTraits({ colorIndex: 0, hat: 'panther', eyes: 'visor', gear: 'claws' }).eyes).toBe(
+      'spidey'
+    );
+    expect(resolveCompatibleTraits({ colorIndex: 11, hat: 'opticcowl', eyes: 'rubyvisor', gear: 'xstrap' }).eyes).toBe(
+      'rubyvisor'
+    );
   });
 });
