@@ -13,7 +13,7 @@ const BrandLogo: React.FC<BrandLogoProps> = ({ size = 'lg' }) => {
                     alt="Deception Doodle logo"
                     className="w-10 h-10 object-contain shrink-0"
                 />
-                <span className="font-black text-lg tracking-tight text-black">
+                <span className="font-black text-lg tracking-tight text-black dark:text-slate-100">
                     Deception Doodle
                 </span>
             </div>

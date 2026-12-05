@@ -55,12 +55,12 @@ const ResultsView: React.FC<ResultsViewProps> = ({
     };
 
     return (
-        <div className="my-auto w-full max-w-2xl mx-auto space-y-5 text-center px-4 py-5 sm:py-7 animate-in fade-in zoom-in-95 duration-300">
+        <div className="my-auto w-full max-w-2xl mx-auto space-y-5 text-center px-4 py-5 sm:py-7">
             <div className="space-y-2">
                 <div className="inline-flex p-3.5 sm:p-4 rounded-full bg-primary border-[4px] border-black shadow-cartoon">
                     <Crown className="w-8 h-8 sm:w-10 sm:h-10 text-black" />
                 </div>
-                <h1 className="text-3xl sm:text-5xl font-black text-black drop-shadow-[3px_3px_0px_#FFEB3B] break-words">
+                <h1 className="text-3xl sm:text-5xl font-black text-black dark:text-slate-100 drop-shadow-[3px_3px_0px_#FFEB3B] dark:drop-shadow-[3px_3px_0px_#020617] break-words">
                     {winner ? `${winner.name} Wins!` : 'Game Over!'}
                 </h1>
                 <p className="text-xs sm:text-sm text-black font-black bg-primary inline-block px-3.5 py-1 rounded-xl border-[3px] border-black shadow-cartoon-sm -rotate-1">
@@ -69,7 +69,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({
             </div>
 
             {featuredArtwork && (
-                <div className="bg-paper border-[3px] border-black rounded-2xl p-3 shadow-cartoon flex items-center gap-3.5 text-left">
+                <div className="bg-paper border-[3px] border-black dark:border-slate-500 rounded-2xl p-3 shadow-cartoon flex items-center gap-3.5 text-left">
                     <img
                         src={featuredArtwork.dataUrl}
                         alt={`Round ${featuredArtwork.round} drawing for ${featuredArtwork.word}`}
@@ -86,7 +86,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({
                                 </span>
                             )}
                         </div>
-                        <p className="text-xs font-bold text-gray-600">
+                        <p className="text-xs font-bold text-gray-600 dark:text-slate-300">
                             {featuredArtwork.drawerName
                                 ? `Drawn by ${featuredArtwork.drawerName}`
                                 : `Round ${featuredArtwork.round} match snapshot`}
@@ -98,10 +98,10 @@ const ResultsView: React.FC<ResultsViewProps> = ({
                                         key={art.id}
                                         type="button"
                                         onClick={() => setSelectedArtIdx(idx)}
-                                        className={`px-2 py-0.5 rounded-md text-[11px] font-black border-2 border-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                                        className={`px-2 py-0.5 rounded-md text-[11px] font-black border-2 border-black dark:border-slate-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
                                             safeIdx === idx
                                                 ? 'bg-secondary text-black'
-                                                : 'bg-white text-gray-600 hover:bg-gray-50'
+                                                : 'bg-white dark:bg-slate-800 text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
                                         }`}
                                     >
                                         R{art.round} · {art.word}
@@ -120,27 +120,27 @@ const ResultsView: React.FC<ResultsViewProps> = ({
                     return (
                         <div
                             key={player.id}
-                            className={`flex items-center justify-between p-3 sm:p-3.5 rounded-2xl border-[3px] border-black shadow-cartoon ${
-                                isFirst ? 'bg-yellow-200 z-10' : 'bg-white'
+                            className={`flex items-center justify-between p-3 sm:p-3.5 rounded-2xl border-[3px] border-black dark:border-slate-500 shadow-cartoon ${
+                                isFirst ? 'bg-yellow-200 text-black z-10' : 'bg-white dark:bg-[#162036] text-black dark:text-slate-100'
                             }`}
                         >
                             <div className="flex items-center gap-3 min-w-0">
                                 <div
                                     className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-sm border-2 border-black shrink-0 ${
-                                        isFirst ? 'bg-primary text-black' : 'bg-gray-100 text-gray-600'
+                                        isFirst ? 'bg-primary text-black' : 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300'
                                     }`}
                                 >
                                     {index + 1}
                                 </div>
-                                <div className="w-10 h-10 rounded-xl bg-white border-2 border-black flex items-center justify-center relative overflow-hidden shrink-0">
+                                <div className="w-10 h-10 rounded-xl bg-white dark:bg-slate-800 border-2 border-black flex items-center justify-center relative overflow-hidden shrink-0">
                                     <div className="absolute inset-0 opacity-20" style={{ backgroundColor: avatar.color }} />
                                     <div className="w-8 h-8 z-10">{avatar.component}</div>
                                 </div>
                                 <div className="text-left min-w-0">
-                                    <h3 className="text-base font-black text-black truncate">
+                                    <h3 className={`text-base font-black truncate ${isFirst ? 'text-black' : 'text-black dark:text-slate-100'}`}>
                                         {player.name}
                                     </h3>
-                                    <p className="text-xs text-gray-600 font-mono font-bold">
+                                    <p className={`text-xs font-mono font-bold ${isFirst ? 'text-gray-700' : 'text-gray-600 dark:text-slate-300'}`}>
                                         {index === 0 ? '1st Place' : `#${index + 1} Finish`}
                                     </p>
                                 </div>
@@ -148,7 +148,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({
 
                             <div className="flex items-center gap-2 shrink-0">
                                 {isFirst && <Trophy className="w-5 h-5 text-black fill-[#FFEB3B]" />}
-                                <span className="text-xl font-black font-mono text-black">
+                                <span className={`text-xl font-black font-mono ${isFirst ? 'text-black' : 'text-black dark:text-slate-100'}`}>
                                     {player.score}
                                 </span>
                             </div>
@@ -180,7 +180,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({
             </div>
 
             {!isHost && (
-                <p className="text-xs sm:text-sm font-bold text-gray-600 animate-pulse">
+                <p className="text-xs sm:text-sm font-bold text-gray-600 dark:text-slate-300 animate-pulse">
                     Waiting for host to start the next match
                 </p>
             )}

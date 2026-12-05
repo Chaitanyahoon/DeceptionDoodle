@@ -72,7 +72,7 @@ const LoadingScreen: React.FC<LoadingScreenProps> = ({ status, text, onRetry, on
         <div
             role="status"
             aria-live="polite"
-            className="flex flex-col items-center justify-center min-h-[100dvh] w-full bg-[#1E88E5] px-4 py-8"
+            className="flex flex-col items-center justify-center min-h-[100dvh] w-full px-4 py-8"
         >
             <div className="flex flex-col items-center max-w-md w-full gap-6">
                 <BrandLogo size="lg" />
@@ -80,7 +80,7 @@ const LoadingScreen: React.FC<LoadingScreenProps> = ({ status, text, onRetry, on
                 <div className="card-cartoon px-6 sm:px-8 py-6 w-full text-center space-y-4">
                     <div className="flex justify-center">
                         <span
-                            className={`${meta.badgeClass} text-xs font-black uppercase tracking-wider px-3 py-1 rounded-full inline-flex items-center gap-1.5 border-2 border-black shadow-[2px_2px_0px_#000]`}
+                            className={`${meta.badgeClass} text-xs font-black uppercase tracking-wider px-3 py-1 rounded-full inline-flex items-center gap-1.5 border-2 border-black shadow-[2px_2px_0px_var(--shadow-ink)]`}
                         >
                             {status === 'reconnecting' ? (
                                 <Zap size={13} />
@@ -96,19 +96,19 @@ const LoadingScreen: React.FC<LoadingScreenProps> = ({ status, text, onRetry, on
                     <div className="space-y-1">
                         <h2
                             className={`text-xl sm:text-2xl font-black tracking-tight ${
-                                meta.isFailure ? 'text-red-600' : 'text-black'
+                                meta.isFailure ? 'text-red-600 dark:text-red-400' : 'text-black dark:text-slate-100'
                             }`}
                         >
                             {headline}
                         </h2>
-                        <p className="text-xs sm:text-sm font-bold text-gray-500">
+                        <p className="text-xs sm:text-sm font-bold text-gray-500 dark:text-slate-400">
                             {meta.subtitle}
                         </p>
                     </div>
 
                     {!meta.isFailure && (
                         <div className="pt-1">
-                            <div className="h-5 w-full bg-slate-100 border-[3px] border-black rounded-full overflow-hidden p-0.5">
+                            <div className="h-5 w-full bg-slate-100 dark:bg-slate-800 border-[3px] border-black dark:border-slate-500 rounded-full overflow-hidden p-0.5">
                                 <div className="h-full w-2/5 rounded-full bg-[#FFEB3B] border-2 border-black animate-loading-sweep" />
                             </div>
                         </div>
@@ -120,7 +120,7 @@ const LoadingScreen: React.FC<LoadingScreenProps> = ({ status, text, onRetry, on
                                 <button
                                     type="button"
                                     onClick={onRetry}
-                                    className="flex-1 py-3 px-4 bg-[#FFEB3B] hover:brightness-105 text-black font-black uppercase text-sm rounded-xl border-[3px] border-black shadow-[4px_4px_0px_#000] active:translate-y-0.5 transition-transform inline-flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-400"
+                                    className="flex-1 py-3 px-4 bg-[#FFEB3B] hover:brightness-105 text-black font-black uppercase text-sm rounded-xl border-[3px] border-black shadow-[4px_4px_0px_var(--shadow-ink)] active:translate-y-0.5 transition-transform inline-flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-400"
                                 >
                                     <RotateCcw size={16} />
                                     Try Again
@@ -130,7 +130,7 @@ const LoadingScreen: React.FC<LoadingScreenProps> = ({ status, text, onRetry, on
                                 <button
                                     type="button"
                                     onClick={onBack}
-                                    className="flex-1 py-3 px-4 bg-white hover:bg-gray-50 text-black font-black uppercase text-sm rounded-xl border-[3px] border-black shadow-[4px_4px_0px_#000] active:translate-y-0.5 transition-transform inline-flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-400"
+                                    className="flex-1 py-3 px-4 bg-white dark:bg-slate-800 hover:bg-gray-50 dark:hover:bg-slate-700 text-black dark:text-slate-100 font-black uppercase text-sm rounded-xl border-[3px] border-black dark:border-slate-500 shadow-[4px_4px_0px_var(--shadow-ink)] active:translate-y-0.5 transition-transform inline-flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-400"
                                 >
                                     <ArrowLeft size={16} />
                                     Back to Lobby

@@ -68,6 +68,19 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('deception-doodle-theme');
+        var isDark = saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (isDark) {
+          document.documentElement.classList.add('dark');
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', '#0B1120');
+        }
+      } catch (e) {}
+    })();
+  </script>
 </head>
 
 <body>

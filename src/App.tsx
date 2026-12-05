@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import { MotionConfig } from 'framer-motion';
 import { PeerProvider } from './network/PeerContext';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -14,7 +15,7 @@ const RouteFallback = () => (
 
 const Layout = ({ children }: { children: React.ReactNode }) => {
   return (
-    <div className="min-h-screen w-full text-black selection:bg-[#FFEB3B] overflow-x-clip relative">
+    <div className="min-h-screen w-full text-[var(--ink-black)] selection:bg-[#FFEB3B] selection:text-black overflow-x-clip relative">
       <div className="relative z-10 w-full h-full">
         {children}
       </div>
@@ -25,20 +26,22 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
 const App: React.FC = () => {
   return (
     <ErrorBoundary>
-      <ToastProvider>
-        <PeerProvider>
-          <Router>
-            <Layout>
-              <Suspense fallback={<RouteFallback />}>
-                <Routes>
-                  <Route path="/" element={<LobbyScreen />} />
-                  <Route path="/room/:id" element={<GameRoom />} />
-                </Routes>
-              </Suspense>
-            </Layout>
-          </Router>
-        </PeerProvider>
-      </ToastProvider>
+      <MotionConfig reducedMotion="user">
+        <ToastProvider>
+          <PeerProvider>
+            <Router>
+              <Layout>
+                <Suspense fallback={<RouteFallback />}>
+                  <Routes>
+                    <Route path="/" element={<LobbyScreen />} />
+                    <Route path="/room/:id" element={<GameRoom />} />
+                  </Routes>
+                </Suspense>
+              </Layout>
+            </Router>
+          </PeerProvider>
+        </ToastProvider>
+      </MotionConfig>
     </ErrorBoundary>
   );
 };

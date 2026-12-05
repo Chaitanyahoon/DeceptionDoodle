@@ -17,7 +17,7 @@ const PlayerList = ({ players, spectators = [], currentDrawerId, myId }: PlayerL
 
     return (
         <div className="card-cartoon p-3 h-full flex flex-col gap-3" role="list" aria-label="Players">
-            <h3 className="font-black text-black uppercase tracking-wider text-xs border-b-2 border-gray-100 pb-2">
+            <h3 className="font-black text-black dark:text-slate-100 uppercase tracking-wider text-xs border-b-2 border-gray-100 dark:border-slate-700 pb-2">
                 Players ({players.length})
             </h3>
 
@@ -27,7 +27,7 @@ const PlayerList = ({ players, spectators = [], currentDrawerId, myId }: PlayerL
                     const isMe = player.id === myId;
                     const avatar = getAvatarById(player.avatarId);
 
-                    const rankColor = index === 0 ? "text-yellow-500" : index === 1 ? "text-gray-400" : index === 2 ? "text-orange-400" : "text-gray-300";
+                    const rankColor = index === 0 ? "text-yellow-500" : index === 1 ? "text-gray-400" : index === 2 ? "text-orange-400" : "text-gray-300 dark:text-slate-500";
 
                     return (
                         <div
@@ -35,8 +35,11 @@ const PlayerList = ({ players, spectators = [], currentDrawerId, myId }: PlayerL
                             role="listitem"
                             aria-current={isDrawer ? 'true' : undefined}
                             className={`flex items-center gap-2.5 p-2 rounded-xl transition-colors
-                                ${isDrawer ? 'bg-yellow-50 border-2 border-yellow-500 shadow-[3px_3px_0px_#F59E0B]' : 'bg-white border-2 border-transparent hover:border-gray-100'}
-                                ${player.hasGuessed ? 'bg-green-50/70' : ''}`}
+                                ${isDrawer
+                                    ? 'bg-yellow-50 dark:bg-yellow-500/15 border-2 border-yellow-500 shadow-[3px_3px_0px_#F59E0B]'
+                                    : player.hasGuessed
+                                      ? 'bg-green-50/70 dark:bg-emerald-500/15 border-2 border-transparent'
+                                      : 'bg-white dark:bg-slate-800/80 border-2 border-transparent hover:border-gray-100 dark:hover:border-slate-600'}`}
                         >
                             {/* Rank */}
                             <div className={`font-black text-sm w-4 text-center shrink-0 ${rankColor}`}>
@@ -45,8 +48,8 @@ const PlayerList = ({ players, spectators = [], currentDrawerId, myId }: PlayerL
 
                             {/* Avatar */}
                             <div className="relative shrink-0">
-                                <div className={`w-10 h-10 rounded-full border-2 border-black bg-white overflow-hidden flex items-center justify-center p-0.5 ${isMe ? 'ring-2 ring-indigo-300' : ''} ${isDrawer ? 'ring-2 ring-yellow-400' : ''}`}>
-                                    {avatar ? avatar.component : <div className="bg-gray-200 w-full h-full rounded-full" />}
+                                <div className={`w-10 h-10 rounded-full border-2 border-black dark:border-slate-500 bg-white dark:bg-slate-800 overflow-hidden flex items-center justify-center p-0.5 ${isMe ? 'ring-2 ring-indigo-300 dark:ring-sky-400' : ''} ${isDrawer ? 'ring-2 ring-yellow-400' : ''}`}>
+                                    {avatar ? avatar.component : <div className="bg-gray-200 dark:bg-slate-700 w-full h-full rounded-full" />}
                                 </div>
                                 {player.isConnected === false && (
                                     <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center">
@@ -57,11 +60,11 @@ const PlayerList = ({ players, spectators = [], currentDrawerId, myId }: PlayerL
 
                             {/* Info */}
                             <div className="flex-1 min-w-0">
-                                <span className={`block text-sm font-bold truncate ${isMe ? 'text-indigo-600' : 'text-black'}`}>
+                                <span className={`block text-sm font-bold truncate ${isMe ? 'text-indigo-600 dark:text-sky-300' : 'text-black dark:text-slate-100'}`}>
                                     {player.name}{isMe ? ' (You)' : ''}
                                 </span>
                                 <div className="flex items-center gap-1.5 min-w-0">
-                                    <span className="text-xs text-gray-600 font-mono font-bold whitespace-nowrap shrink-0">
+                                    <span className="text-xs text-gray-600 dark:text-slate-300 font-mono font-bold whitespace-nowrap shrink-0">
                                         {player.score} pts
                                     </span>
                                     {isDrawer && (
@@ -85,8 +88,8 @@ const PlayerList = ({ players, spectators = [], currentDrawerId, myId }: PlayerL
             </div>
 
             {activeSpectators.length > 0 && (
-                <div className="border-t-2 border-gray-100 pt-2 space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-gray-500">
+                <div className="border-t-2 border-gray-100 dark:border-slate-700 pt-2 space-y-1.5">
+                    <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-gray-500 dark:text-slate-400">
                         <Eye className="w-3.5 h-3.5" />
                         <span>Spectating ({activeSpectators.length})</span>
                     </div>
@@ -94,8 +97,8 @@ const PlayerList = ({ players, spectators = [], currentDrawerId, myId }: PlayerL
                         {activeSpectators.map(spec => (
                             <span
                                 key={spec.id}
-                                className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border border-black ${
-                                    spec.id === myId ? 'bg-blue-100 text-black' : 'bg-gray-100 text-gray-700'
+                                className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border border-black dark:border-slate-500 ${
+                                    spec.id === myId ? 'bg-blue-100 text-black' : 'bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200'
                                 }`}
                             >
                                 <span className="max-w-[110px] truncate">

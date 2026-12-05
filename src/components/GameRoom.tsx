@@ -9,7 +9,8 @@ import type { CanvasRef, DrawingTool, GameSettings, StrokeAction } from '../netw
 import ResultsView from './ResultsView';
 import VotingPanel from './VotingPanel';
 import { Clock, Copy, Volume2, VolumeX, LogOut, Send, Check, Vote, Eye, EyeOff, Globe, Lock } from 'lucide-react';
-// import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
+import ThemeToggle from './ThemeToggle';
 
 import DrawingToolbar from './DrawingToolbar';
 import ChatPanel from './ChatPanel';
@@ -640,13 +641,17 @@ const GameRoom = () => {
             )}
 
             {/* HEADER */}
-            <header className="h-14 sm:h-16 bg-white border-b-[3px] border-black flex items-center justify-between px-3 sm:px-6 z-20 shrink-0">
+            <header className="h-14 sm:h-16 bg-white dark:bg-[#162036] border-b-[3px] border-black dark:border-slate-600 flex items-center justify-between px-3 sm:px-6 z-20 shrink-0 transition-colors duration-200">
                 <div className="flex items-center justify-between w-full gap-2">
                     <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                         <div
                             role="status"
                             aria-live="polite"
-                            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border-[3px] border-black min-w-[70px] justify-center bg-gradient-to-br from-yellow-300 to-yellow-200 shadow-cartoon-sm transition-transform ${gameState.timer <= 10 ? 'motion-safe:animate-pulse scale-105 ring-2 ring-red-300' : ''}`}
+                            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border-[3px] border-black min-w-[70px] justify-center bg-gradient-to-br from-yellow-300 to-yellow-200 text-black shadow-cartoon-sm transition-transform ${
+                                gameState.currentState !== 'LOBBY' && gameState.timer <= 10 && gameState.timer > 0
+                                    ? 'animate-timer-urgent ring-2 ring-red-400'
+                                    : ''
+                            }`}
                         >
                             <Clock className="w-4 h-4 text-black shrink-0" />
                             <span className="font-black font-mono text-sm">{gameState.timer}s</span>
@@ -654,15 +659,15 @@ const GameRoom = () => {
 
                         <div className="flex lg:hidden items-center gap-1.5 text-xs font-black truncate">
                             {gameState.currentState !== 'LOBBY' && (
-                                <span className="bg-gray-100 border-2 border-black px-2 py-0.5 rounded-lg">
+                                <span className="bg-gray-100 dark:bg-slate-800 border-2 border-black dark:border-slate-500 text-black dark:text-slate-100 px-2 py-0.5 rounded-lg">
                                     R{gameState.round}/{gameState.settings.rounds}
                                 </span>
                             )}
-                            <span className="text-gray-700 truncate">
+                            <span className="text-gray-700 dark:text-slate-200 truncate">
                                 {gameState.gameMode === 'FAKE_ARTIST' ? 'Fake Artist' : 'Classic'}
                             </span>
                             {isSpectator && (
-                                <span className="bg-blue-100 border-2 border-black px-2 py-0.5 rounded-lg text-[10px]">
+                                <span className="bg-blue-100 border-2 border-black px-2 py-0.5 rounded-lg text-[10px] text-black">
                                     Spectating
                                 </span>
                             )}
@@ -670,7 +675,7 @@ const GameRoom = () => {
 
                         <div className="hidden lg:flex items-center gap-3 ml-2">
                             {gameState.currentState !== 'LOBBY' && (
-                                <span className="text-xs font-black bg-gray-100 border-2 border-black px-2.5 py-1 rounded-lg">
+                                <span className="text-xs font-black bg-gray-100 dark:bg-slate-800 border-2 border-black dark:border-slate-500 text-black dark:text-slate-100 px-2.5 py-1 rounded-lg">
                                     Round {gameState.round}/{gameState.settings.rounds}
                                 </span>
                             )}
@@ -685,7 +690,7 @@ const GameRoom = () => {
                                 </span>
                             )}
                             {isActiveDrawTurn && (
-                                <span className="text-sm font-black text-black">
+                                <span className="text-sm font-black text-black dark:text-slate-100">
                                     Drawer: {gameState.players.find(p => p.id === gameState.currentDrawerId)?.name || 'Waiting'}
                                 </span>
                             )}
@@ -699,11 +704,12 @@ const GameRoom = () => {
                     </div>
 
                     <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                        <ThemeToggle compact />
                         <button
                             type="button"
                             onClick={toggleMute}
                             aria-label={isMuted ? 'Unmute sound' : 'Mute sound'}
-                            className="btn-icon"
+                            className="btn-icon text-black dark:text-slate-100 hover:bg-gray-100 dark:hover:bg-slate-800"
                             title={isMuted ? 'Unmute sound' : 'Mute sound'}
                         >
                             {isMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
@@ -713,7 +719,7 @@ const GameRoom = () => {
                             onClick={toggleStreamerMode}
                             aria-pressed={streamerMode}
                             aria-label={streamerMode ? 'Show room code' : 'Hide room code (Streamer Mode)'}
-                            className={`btn-icon ${streamerMode ? 'bg-yellow-200 border-2 border-black' : ''}`}
+                            className={`btn-icon text-black dark:text-slate-100 hover:bg-gray-100 dark:hover:bg-slate-800 ${streamerMode ? 'bg-yellow-200 text-black border-2 border-black' : ''}`}
                             title={streamerMode ? 'Streamer Mode ON: room code hidden' : 'Hide room code (Streamer Mode)'}
                         >
                             {streamerMode ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -740,7 +746,7 @@ const GameRoom = () => {
             <div className="flex-1 flex overflow-hidden relative min-h-0">
 
                 {/* LEFT SIDEBAR - PLAYERS (Desktop >=1024px: Always Visible, Mobile/Tablet: Tab) */}
-                <div className={`${mobileTab === 'PLAYERS' ? 'absolute inset-3 z-40 bg-white rounded-2xl overflow-auto' : 'hidden'} lg:block lg:relative lg:w-60 xl:w-64 lg:border-r-[3px] lg:border-black lg:p-3 z-10 shrink-0`}>
+                <div className={`${mobileTab === 'PLAYERS' ? 'absolute inset-3 z-40 bg-white dark:bg-[#162036] rounded-2xl overflow-auto' : 'hidden'} lg:block lg:relative lg:w-60 xl:w-64 lg:border-r-[3px] lg:border-black dark:lg:border-slate-600 lg:p-3 z-10 shrink-0`}>
                     <PlayerList
                         players={gameState.players}
                         spectators={gameState.spectators}
@@ -751,16 +757,20 @@ const GameRoom = () => {
 
                 {/* CENTER - GAME AREA (Visible if Tab=GAME or Desktop) */}
                 <div className={`flex-1 min-w-0 relative bg-paper flex flex-col overflow-hidden ${mobileTab !== 'GAME' ? 'hidden lg:flex' : 'flex'}`}>
-
+                    <AnimatePresence mode="wait">
                     {/* LOBBY VIEW */}
                     {
                         gameState.currentState === 'LOBBY' && (
-                            <div
+                            <motion.div
                                 key="lobby"
+                                initial={{ opacity: 0, y: 12, scale: 0.985 }}
+                                animate={{ opacity: 1, y: 0, scale: 1 }}
+                                exit={{ opacity: 0, y: -8, scale: 0.985 }}
+                                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                                 className="flex-1 flex flex-col items-center p-3 sm:p-5 overflow-y-auto"
                             >
-                                <div className="my-auto w-full max-w-lg md:max-w-3xl bg-white border-[3px] border-black rounded-3xl p-4 sm:p-6 shadow-[4px_4px_0px_#000] sm:shadow-[6px_6px_0px_#000] text-center space-y-4">
-                                    <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-black">Waiting for Players...</h2>
+                                <div className="my-auto w-full max-w-lg md:max-w-3xl bg-white dark:bg-[#162036] border-[3px] border-black dark:border-slate-500 rounded-3xl p-4 sm:p-6 shadow-[4px_4px_0px_var(--shadow-ink)] sm:shadow-[6px_6px_0px_var(--shadow-ink)] text-center space-y-4 transition-colors duration-200">
+                                    <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-black dark:text-slate-100">Waiting for Players...</h2>
 
                                     <div className="grid grid-cols-1 md:grid-cols-[1fr_1.05fr] gap-4 md:gap-6 items-start">
                                         <div className="space-y-3">
@@ -769,11 +779,11 @@ const GameRoom = () => {
                                                     const avatar = getAvatarById(p.avatarId);
                                                     return (
                                                         <div key={p.id} className="flex flex-col items-center">
-                                                            <div className="w-12 h-12 rounded-2xl bg-white border-[3px] border-black flex items-center justify-center relative overflow-hidden shadow-[3px_3px_0px_#000]">
-                                                                <div className="absolute inset-0 opacity-20" style={{ backgroundColor: avatar.color }} />
+                                                            <div className="w-12 h-12 rounded-2xl bg-white dark:bg-slate-800 border-[3px] border-black dark:border-slate-500 flex items-center justify-center relative overflow-hidden shadow-[3px_3px_0px_var(--shadow-ink)]">
+                                                                <div className="absolute inset-0 opacity-20 dark:opacity-30" style={{ backgroundColor: avatar.color }} />
                                                                 <div className="w-10 h-10 z-10">{avatar.component}</div>
                                                             </div>
-                                                            <span className="mt-1 text-[10px] font-black uppercase bg-black text-white px-2 py-0.5 rounded-full max-w-[90px] truncate">{p.name || 'Anonymous'}</span>
+                                                            <span className="mt-1 text-[10px] font-black uppercase bg-black dark:bg-slate-700 text-white px-2 py-0.5 rounded-full max-w-[90px] truncate">{p.name || 'Anonymous'}</span>
                                                         </div>
                                                     );
                                                 })}
@@ -786,9 +796,9 @@ const GameRoom = () => {
                                                 />
                                             </div>
 
-                                            <div className="pt-2 border-t-2 border-dashed border-gray-200 w-full flex flex-col items-center gap-1.5">
+                                            <div className="pt-2 border-t-2 border-dashed border-gray-200 dark:border-slate-600 w-full flex flex-col items-center gap-1.5">
                                                 <div className="flex items-center gap-2 flex-wrap justify-center">
-                                                    <span className="text-[11px] font-black uppercase tracking-wider text-gray-500">
+                                                    <span className="text-[11px] font-black uppercase tracking-wider text-gray-500 dark:text-slate-400">
                                                         Invite Friends
                                                     </span>
                                                     {streamerMode && (
@@ -813,7 +823,7 @@ const GameRoom = () => {
                                                         className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border-2 border-black text-[11px] font-black transition-colors ${
                                                             isPublicRoom
                                                                 ? 'bg-green-200 text-green-950'
-                                                                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                                                                : 'bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-700'
                                                         }`}
                                                     >
                                                         {isPublicRoom ? (
@@ -832,12 +842,12 @@ const GameRoom = () => {
                                             </div>
                                         </div>
 
-                                        <div className="w-full space-y-3 text-left md:border-l-2 md:border-dashed md:border-gray-200 md:pl-5 pt-3 md:pt-0 border-t-2 md:border-t-0 border-dashed border-gray-200">
+                                        <div className="w-full space-y-3 text-left md:border-l-2 md:border-dashed md:border-gray-200 dark:md:border-slate-600 md:pl-5 pt-3 md:pt-0 border-t-2 md:border-t-0 border-dashed border-gray-200 dark:border-slate-600">
                                     {isHost ? (
                                         <div className="w-full space-y-3 text-left">
                                             {/* Host-only Mode Selector */}
                                             <div className="space-y-1.5">
-                                                <span className="block text-[11px] font-black uppercase tracking-wider text-gray-500 text-center">
+                                                <span className="block text-[11px] font-black uppercase tracking-wider text-gray-500 dark:text-slate-400 text-center">
                                                     Game Mode (Host Only)
                                                 </span>
                                                 <div className="grid grid-cols-2 gap-2.5">
@@ -847,8 +857,8 @@ const GameRoom = () => {
                                                         aria-pressed={gameState.gameMode === 'CLASSIC'}
                                                         className={`p-2.5 rounded-xl border-[3px] border-black font-black text-center transition-transform ${
                                                             gameState.gameMode === 'CLASSIC'
-                                                                ? 'bg-green-300 shadow-cartoon-sm -translate-y-0.5'
-                                                                : 'bg-white text-gray-600 hover:bg-gray-50'
+                                                                ? 'bg-green-300 text-black shadow-cartoon-sm -translate-y-0.5'
+                                                                : 'bg-white dark:bg-slate-800 dark:border-slate-500 text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
                                                         }`}
                                                     >
                                                         <div className="text-sm">CLASSIC</div>
@@ -860,8 +870,8 @@ const GameRoom = () => {
                                                         aria-pressed={gameState.gameMode === 'FAKE_ARTIST'}
                                                         className={`p-2.5 rounded-xl border-[3px] border-black font-black text-center transition-transform ${
                                                             gameState.gameMode === 'FAKE_ARTIST'
-                                                                ? 'bg-red-300 shadow-cartoon-sm -translate-y-0.5'
-                                                                : 'bg-white text-gray-600 hover:bg-gray-50'
+                                                                ? 'bg-red-300 text-black shadow-cartoon-sm -translate-y-0.5'
+                                                                : 'bg-white dark:bg-slate-800 dark:border-slate-500 text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
                                                         }`}
                                                     >
                                                         <div className="text-sm">FAKE ARTIST</div>
@@ -871,47 +881,47 @@ const GameRoom = () => {
                                             </div>
 
                                             {/* Host-only Rounds, Draw Time & Difficulty Controls */}
-                                            <div className="space-y-2.5 bg-slate-50 border-2 border-black rounded-2xl p-2.5">
+                                            <div className="space-y-2.5 bg-slate-50 dark:bg-slate-800/80 border-2 border-black dark:border-slate-500 rounded-2xl p-2.5">
                                                 <div className="grid grid-cols-2 gap-2.5">
                                                     <div className="flex flex-col items-center gap-1">
-                                                        <span className="text-[10px] font-black uppercase text-gray-500">Rounds</span>
+                                                        <span className="text-[10px] font-black uppercase text-gray-500 dark:text-slate-400">Rounds</span>
                                                         <div className="flex items-center gap-2">
                                                             <button
                                                                 type="button"
                                                                 aria-label="Decrease rounds"
                                                                 onClick={() => hostLogic.updateSettings({ rounds: gameState.settings.rounds - 1 })}
-                                                                className="w-7 h-7 rounded-lg border-2 border-black bg-white font-black hover:bg-yellow-100"
+                                                                className="w-7 h-7 rounded-lg border-2 border-black dark:border-slate-500 bg-white dark:bg-slate-700 text-black dark:text-slate-100 font-black hover:bg-yellow-100 dark:hover:bg-slate-600"
                                                             >
                                                                 -
                                                             </button>
-                                                            <span className="font-mono font-black text-sm w-6 text-center">{gameState.settings.rounds}</span>
+                                                            <span className="font-mono font-black text-sm w-6 text-center text-black dark:text-slate-100">{gameState.settings.rounds}</span>
                                                             <button
                                                                 type="button"
                                                                 aria-label="Increase rounds"
                                                                 onClick={() => hostLogic.updateSettings({ rounds: gameState.settings.rounds + 1 })}
-                                                                className="w-7 h-7 rounded-lg border-2 border-black bg-white font-black hover:bg-yellow-100"
+                                                                className="w-7 h-7 rounded-lg border-2 border-black dark:border-slate-500 bg-white dark:bg-slate-700 text-black dark:text-slate-100 font-black hover:bg-yellow-100 dark:hover:bg-slate-600"
                                                             >
                                                                 +
                                                             </button>
                                                         </div>
                                                     </div>
                                                     <div className="flex flex-col items-center gap-1">
-                                                        <span className="text-[10px] font-black uppercase text-gray-500">Draw Time</span>
+                                                        <span className="text-[10px] font-black uppercase text-gray-500 dark:text-slate-400">Draw Time</span>
                                                         <div className="flex items-center gap-2">
                                                             <button
                                                                 type="button"
                                                                 aria-label="Decrease draw time"
                                                                 onClick={() => hostLogic.updateSettings({ drawTime: gameState.settings.drawTime - 15 })}
-                                                                className="w-7 h-7 rounded-lg border-2 border-black bg-white font-black hover:bg-yellow-100"
+                                                                className="w-7 h-7 rounded-lg border-2 border-black dark:border-slate-500 bg-white dark:bg-slate-700 text-black dark:text-slate-100 font-black hover:bg-yellow-100 dark:hover:bg-slate-600"
                                                             >
                                                                 -
                                                             </button>
-                                                            <span className="font-mono font-black text-sm w-9 text-center">{gameState.settings.drawTime}s</span>
+                                                            <span className="font-mono font-black text-sm w-9 text-center text-black dark:text-slate-100">{gameState.settings.drawTime}s</span>
                                                             <button
                                                                 type="button"
                                                                 aria-label="Increase draw time"
                                                                 onClick={() => hostLogic.updateSettings({ drawTime: gameState.settings.drawTime + 15 })}
-                                                                className="w-7 h-7 rounded-lg border-2 border-black bg-white font-black hover:bg-yellow-100"
+                                                                className="w-7 h-7 rounded-lg border-2 border-black dark:border-slate-500 bg-white dark:bg-slate-700 text-black dark:text-slate-100 font-black hover:bg-yellow-100 dark:hover:bg-slate-600"
                                                             >
                                                                 +
                                                             </button>
@@ -919,8 +929,8 @@ const GameRoom = () => {
                                                     </div>
                                                 </div>
 
-                                                <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-200">
-                                                    <span className="text-[10px] font-black text-gray-600 pl-1">Difficulty</span>
+                                                <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-200 dark:border-slate-600">
+                                                    <span className="text-[10px] font-black text-gray-600 dark:text-slate-300 pl-1">Difficulty</span>
                                                     <div className="grid grid-cols-4 gap-1 flex-1 max-w-[240px]">
                                                         {(['mix', 'easy', 'medium', 'hard'] as const).map(diff => (
                                                             <button
@@ -930,7 +940,7 @@ const GameRoom = () => {
                                                                 className={`py-1 rounded-lg text-[10px] font-black uppercase border-2 transition-colors ${
                                                                     (gameState.settings.difficulty || 'mix') === diff
                                                                         ? 'bg-primary border-black text-black'
-                                                                        : 'bg-white border-gray-300 text-gray-600 hover:border-black'
+                                                                        : 'bg-white dark:bg-slate-700 border-gray-300 dark:border-slate-500 text-gray-600 dark:text-slate-200 hover:border-black dark:hover:border-slate-300'
                                                                 }`}
                                                             >
                                                                 {diff}
@@ -939,8 +949,8 @@ const GameRoom = () => {
                                                     </div>
                                                 </div>
 
-                                                <div className="flex items-start justify-between gap-2 pt-2 border-t border-gray-200">
-                                                    <span className="text-[10px] font-black text-gray-600 pl-1 pt-1">Topic</span>
+                                                <div className="flex items-start justify-between gap-2 pt-2 border-t border-gray-200 dark:border-slate-600">
+                                                    <span className="text-[10px] font-black text-gray-600 dark:text-slate-300 pl-1 pt-1">Topic</span>
                                                     <div className="flex flex-wrap justify-end gap-1 flex-1">
                                                         {WORD_CATEGORIES.map(cat => (
                                                             <button
@@ -950,7 +960,7 @@ const GameRoom = () => {
                                                                 className={`px-2 py-0.5 rounded-lg text-[10px] font-black border-2 transition-colors ${
                                                                     (gameState.settings.category || 'Mix') === cat
                                                                         ? 'bg-secondary border-black text-black'
-                                                                        : 'bg-white border-gray-300 text-gray-600 hover:border-black'
+                                                                        : 'bg-white dark:bg-slate-700 border-gray-300 dark:border-slate-500 text-gray-600 dark:text-slate-200 hover:border-black dark:hover:border-slate-300'
                                                                 }`}
                                                             >
                                                                 {cat === 'Mix' ? 'All' : cat}
@@ -980,7 +990,7 @@ const GameRoom = () => {
                                                             <button
                                                                 type="button"
                                                                 onClick={() => hostLogic.startGame('CLASSIC')}
-                                                                className="w-full py-2 text-xs font-black uppercase tracking-wider text-gray-600 hover:text-black underline"
+                                                                className="w-full py-2 text-xs font-black uppercase tracking-wider text-gray-600 dark:text-slate-300 hover:text-black dark:hover:text-white underline"
                                                             >
                                                                 Test Drawing Solo
                                                             </button>
@@ -991,7 +1001,7 @@ const GameRoom = () => {
                                         </div>
                                     ) : (
                                         <div className="w-full space-y-2 text-center py-4">
-                                            <div className="inline-flex flex-wrap justify-center items-center gap-2 bg-slate-100 border-2 border-black rounded-xl px-3 py-1.5 text-xs font-black">
+                                            <div className="inline-flex flex-wrap justify-center items-center gap-2 bg-slate-100 dark:bg-slate-800 border-2 border-black dark:border-slate-500 rounded-xl px-3 py-1.5 text-xs font-black text-black dark:text-slate-100">
                                                 <span>{gameState.gameMode === 'FAKE_ARTIST' ? 'Fake Artist' : 'Classic'}</span>
                                                 <span>·</span>
                                                 <span>{gameState.settings.rounds} Rounds</span>
@@ -1002,7 +1012,7 @@ const GameRoom = () => {
                                                 <span>·</span>
                                                 <span>{gameState.settings.category || 'Mix'}</span>
                                             </div>
-                                            <p className="text-xs text-gray-600 font-bold animate-pulse">
+                                            <p className="text-xs text-gray-600 dark:text-slate-300 font-bold animate-pulse">
                                                 Host controls room settings and will start soon
                                             </p>
                                         </div>
@@ -1010,7 +1020,7 @@ const GameRoom = () => {
                                         </div>
                                     </div>
                                 </div>
-                            </div>
+                            </motion.div>
                         )
                     }
 
@@ -1018,8 +1028,12 @@ const GameRoom = () => {
                     {/* WORD SELECTION VIEW */}
                     {
                         gameState.currentState === 'WORD_SELECTION' && (
-                            <div
+                            <motion.div
                                 key="word-selection"
+                                initial={{ opacity: 0, scale: 0.96 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                exit={{ opacity: 0, scale: 0.97 }}
+                                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                                 className="flex-1 flex flex-col items-center p-4 md:p-8 absolute inset-0 z-20 bg-black/50 backdrop-blur-sm overflow-y-auto"
                             >
                                 <div className="my-auto w-full flex justify-center">
@@ -1032,15 +1046,19 @@ const GameRoom = () => {
                                         drawerName={gameState.players.find(p => p.id === gameState.currentDrawerId)?.name}
                                     />
                                 </div>
-                            </div>
+                            </motion.div>
                         )
                     }
 
                     {/* DRAWING/GUESSING VIEW */}
                     {
                         (gameState.currentState === 'DRAWING' || gameState.currentState === 'GUESSING') && (
-                            <div
+                            <motion.div
                                 key="drawing"
+                                initial={{ opacity: 0, y: 8 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -6 }}
+                                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                                 className="flex-1 flex flex-col relative h-full min-h-0"
                             >
                                 {/* Game Status, Role Clue & Hints - Outside canvas */}
@@ -1094,12 +1112,12 @@ const GameRoom = () => {
                                                     : null;
                                             if (!hintMeta) return null;
                                             return (
-                                                <div className="bg-white border-[3px] border-black px-4 sm:px-5 py-1.5 sm:py-2 rounded-xl shadow-cartoon-sm animate-in slide-in-from-top-4 flex items-center gap-2.5">
+                                                <div className="bg-white dark:bg-[#162036] border-[3px] border-black dark:border-slate-500 px-4 sm:px-5 py-1.5 sm:py-2 rounded-xl shadow-cartoon-sm flex items-center gap-2.5">
                                                     <div className="flex items-center gap-3 flex-wrap justify-center">
                                                         {hintMeta.words.map((segment, idx) => (
                                                             <span
                                                                 key={idx}
-                                                                className="text-lg sm:text-2xl font-black font-mono tracking-[0.25em] sm:tracking-[0.35em] text-black"
+                                                                className="text-lg sm:text-2xl font-black font-mono tracking-[0.25em] sm:tracking-[0.35em] text-black dark:text-slate-100"
                                                             >
                                                                 {segment}
                                                             </span>
@@ -1138,7 +1156,7 @@ const GameRoom = () => {
                                                                         ? 'bg-primary text-black'
                                                                         : isDone
                                                                           ? 'bg-green-200 text-green-950'
-                                                                          : 'bg-white text-gray-600'
+                                                                          : 'bg-white dark:bg-slate-800 dark:border-slate-500 text-gray-600 dark:text-slate-200'
                                                                 }`}
                                                             >
                                                                 {isDone && <Check className="w-3 h-3" />}
@@ -1170,46 +1188,69 @@ const GameRoom = () => {
                                 </div>
 
                                 {/* Fake Artist Voting Overlay with Canvas Inspection Mode (Spectators watch canvas uninterrupted) */}
-                                {gameState.currentState === 'GUESSING' && gameState.gameMode === 'FAKE_ARTIST' && (
-                                    isSpectator ? (
-                                        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 bg-white border-[3px] border-black px-4 py-2 rounded-full shadow-cartoon">
-                                            <Eye className="w-4 h-4 text-black shrink-0" />
-                                            <span className="text-xs font-black text-black">
-                                                Players voting for the Fake Artist · {gameState.timer}s
-                                            </span>
-                                        </div>
-                                    ) : isInspectingVoteCanvas ? (
-                                        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 bg-white border-[3px] border-black px-4 py-2 rounded-full shadow-cartoon">
-                                            <span className="text-xs font-black text-black">
-                                                Inspecting Drawing · {gameState.timer}s
-                                            </span>
-                                            <button
-                                                type="button"
-                                                onClick={() => setIsInspectingVoteCanvas(false)}
-                                                className="bg-primary text-black border-2 border-black px-3 py-1 rounded-full text-xs font-black inline-flex items-center gap-1 shadow-cartoon-sm"
+                                <AnimatePresence>
+                                    {gameState.currentState === 'GUESSING' && gameState.gameMode === 'FAKE_ARTIST' && (
+                                        isSpectator ? (
+                                            <motion.div
+                                                key="spec-vote-banner"
+                                                initial={{ opacity: 0, y: -10 }}
+                                                animate={{ opacity: 1, y: 0 }}
+                                                exit={{ opacity: 0, y: -10 }}
+                                                transition={{ duration: 0.16 }}
+                                                className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 bg-white dark:bg-[#162036] border-[3px] border-black dark:border-slate-500 px-4 py-2 rounded-full shadow-cartoon"
                                             >
-                                                <Vote className="w-3.5 h-3.5" />
-                                                Back to Vote
-                                            </button>
-                                        </div>
-                                    ) : (
-                                        <div className="absolute inset-0 z-20 bg-black/35 flex flex-col items-center p-4 overflow-y-auto">
-                                            <div className="my-auto w-full flex justify-center">
-                                                <VotingPanel
-                                                    players={gameState.players}
-                                                    myId={peerId}
-                                                    timer={gameState.timer}
-                                                    hasVoted={Boolean(gameState.players.find(p => p.id === peerId)?.hasVoted)}
-                                                    category={gameState.category}
-                                                    wordReminder={gameState.wordToGuess || gameState.prompt}
-                                                    isFakeArtist={peerId === gameState.fakeArtistId}
-                                                    onPeekCanvas={() => setIsInspectingVoteCanvas(true)}
-                                                    onVote={(targetId) => isHost ? hostLogic.submitVote(targetId) : clientLogic.submitVote(targetId)}
-                                                />
-                                            </div>
-                                        </div>
-                                    )
-                                )}
+                                                <Eye className="w-4 h-4 text-black dark:text-slate-100 shrink-0" />
+                                                <span className="text-xs font-black text-black dark:text-slate-100">
+                                                    Players voting for the Fake Artist · {gameState.timer}s
+                                                </span>
+                                            </motion.div>
+                                        ) : isInspectingVoteCanvas ? (
+                                            <motion.div
+                                                key="inspect-vote-banner"
+                                                initial={{ opacity: 0, y: -10 }}
+                                                animate={{ opacity: 1, y: 0 }}
+                                                exit={{ opacity: 0, y: -10 }}
+                                                transition={{ duration: 0.16 }}
+                                                className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 bg-white dark:bg-[#162036] border-[3px] border-black dark:border-slate-500 px-4 py-2 rounded-full shadow-cartoon"
+                                            >
+                                                <span className="text-xs font-black text-black dark:text-slate-100">
+                                                    Inspecting Drawing · {gameState.timer}s
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setIsInspectingVoteCanvas(false)}
+                                                    className="bg-primary text-black border-2 border-black px-3 py-1 rounded-full text-xs font-black inline-flex items-center gap-1 shadow-cartoon-sm"
+                                                >
+                                                    <Vote className="w-3.5 h-3.5" />
+                                                    Back to Vote
+                                                </button>
+                                            </motion.div>
+                                        ) : (
+                                            <motion.div
+                                                key="vote-modal"
+                                                initial={{ opacity: 0, scale: 0.96 }}
+                                                animate={{ opacity: 1, scale: 1 }}
+                                                exit={{ opacity: 0, scale: 0.96 }}
+                                                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                                                className="absolute inset-0 z-20 bg-black/40 backdrop-blur-[2px] flex flex-col items-center p-4 overflow-y-auto"
+                                            >
+                                                <div className="my-auto w-full flex justify-center">
+                                                    <VotingPanel
+                                                        players={gameState.players}
+                                                        myId={peerId}
+                                                        timer={gameState.timer}
+                                                        hasVoted={Boolean(gameState.players.find(p => p.id === peerId)?.hasVoted)}
+                                                        category={gameState.category}
+                                                        wordReminder={gameState.wordToGuess || gameState.prompt}
+                                                        isFakeArtist={peerId === gameState.fakeArtistId}
+                                                        onPeekCanvas={() => setIsInspectingVoteCanvas(true)}
+                                                        onVote={(targetId) => isHost ? hostLogic.submitVote(targetId) : clientLogic.submitVote(targetId)}
+                                                    />
+                                                </div>
+                                            </motion.div>
+                                        )
+                                    )}
+                                </AnimatePresence>
 
                                 {/* Toolbar - Only for active drawer */}
                                 {gameState.currentState === 'DRAWING' && peerId === gameState.currentDrawerId && (
@@ -1245,16 +1286,16 @@ const GameRoom = () => {
                                                 value={quickGuess}
                                                 onChange={(e) => setQuickGuess(e.target.value)}
                                                 placeholder="Type your guess..."
-                                                className={`w-full bg-white border-[3px] border-black rounded-xl py-2.5 pl-3.5 ${
+                                                className={`w-full bg-white dark:bg-slate-800 border-[3px] border-black dark:border-slate-500 rounded-xl py-2.5 pl-3.5 ${
                                                     gameState.gameMode === 'CLASSIC' && gameState.hint ? 'pr-14' : 'pr-3.5'
-                                                } text-sm font-bold text-black placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-yellow-300`}
+                                                } text-sm font-bold text-black dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-yellow-300`}
                                             />
                                             {gameState.gameMode === 'CLASSIC' && gameState.hint && (
                                                 <span
                                                     className={`absolute right-2.5 px-1.5 py-0.5 rounded-md border font-mono font-black text-[11px] pointer-events-none ${
                                                         quickGuess.trim().length === gameState.hint.length
                                                             ? 'bg-emerald-100 border-emerald-500 text-emerald-800'
-                                                            : 'bg-slate-100 border-gray-300 text-gray-600'
+                                                            : 'bg-slate-100 dark:bg-slate-700 border-gray-300 dark:border-slate-500 text-gray-600 dark:text-slate-200'
                                                     }`}
                                                 >
                                                     {quickGuess.trim().length}/{gameState.hint.length}
@@ -1270,20 +1311,24 @@ const GameRoom = () => {
                                         </button>
                                     </form>
                                 )}
-                            </div>
+                            </motion.div>
                         )
                     }
 
                     {/* TURN RESULTS VIEW (Intermediate Scoreboard) */}
                     {
                         gameState.currentState === 'TURN_RESULTS' && (
-                            <div
+                            <motion.div
                                 key="turn-results"
-                                className="flex-1 bg-black/80 backdrop-blur-md absolute inset-0 z-30 flex flex-col items-center p-4 md:p-8 overflow-y-auto animate-in fade-in zoom-in duration-300"
+                                initial={{ opacity: 0, scale: 0.95 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                exit={{ opacity: 0, scale: 0.96 }}
+                                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                                className="flex-1 bg-black/80 backdrop-blur-md absolute inset-0 z-30 flex flex-col items-center p-4 md:p-8 overflow-y-auto"
                             >
-                                <div className="my-auto bg-white border-[4px] border-black rounded-3xl p-4 md:p-8 shadow-[8px_8px_0px_#FFF] text-center max-w-2xl w-full">
-                                    <h2 className="text-lg md:text-2xl font-black text-gray-600 mb-1">The word was</h2>
-                                    <h1 className="text-4xl md:text-6xl font-black text-purple-600 uppercase tracking-tighter mb-2">
+                                <div className="my-auto bg-white dark:bg-[#162036] border-[4px] border-black dark:border-slate-500 rounded-3xl p-4 md:p-8 shadow-[8px_8px_0px_#FFF] dark:shadow-[8px_8px_0px_#020617] text-center max-w-2xl w-full text-black dark:text-slate-100">
+                                    <h2 className="text-lg md:text-2xl font-black text-gray-600 dark:text-slate-300 mb-1">The word was</h2>
+                                    <h1 className="text-4xl md:text-6xl font-black text-purple-600 dark:text-yellow-300 uppercase tracking-tighter mb-2">
                                         {gameState.prompt || "???"}
                                     </h1>
                                     {gameState.category && gameState.category !== 'Mix' && (
@@ -1294,7 +1339,7 @@ const GameRoom = () => {
                                         </div>
                                     )}
                                     {gameState.roundSummary && (
-                                        <p className="text-sm md:text-base font-black text-red-600 bg-red-50 border-2 border-red-300 rounded-xl px-4 py-2 mb-4 inline-block">
+                                        <p className="text-sm md:text-base font-black text-red-600 dark:text-red-300 bg-red-50 dark:bg-red-950/60 border-2 border-red-300 dark:border-red-700 rounded-xl px-4 py-2 mb-4 inline-block">
                                             {gameState.roundSummary}
                                         </p>
                                     )}
@@ -1304,12 +1349,12 @@ const GameRoom = () => {
                                             const playerAvatar = getAvatarById(p.avatarId);
                                             const isFake = gameState.gameMode === 'FAKE_ARTIST' && p.id === gameState.fakeArtistId;
                                             return (
-                                                <div key={p.id} className="flex items-center justify-between bg-gray-50 p-3 rounded-xl border-2 border-black text-black shadow-[2px_2px_0px_#000]">
+                                                <div key={p.id} className="flex items-center justify-between bg-gray-50 dark:bg-slate-800 p-3 rounded-xl border-2 border-black dark:border-slate-500 text-black dark:text-slate-100 shadow-[2px_2px_0px_var(--shadow-ink)]">
                                                     <div className="flex items-center gap-2.5 min-w-0">
-                                                        <div className={`w-7 h-7 rounded-full border-2 border-black flex items-center justify-center font-black text-xs shrink-0 ${i === 0 ? 'bg-[#FFEB3B] text-black' : 'bg-white text-gray-600'}`}>
+                                                        <div className={`w-7 h-7 rounded-full border-2 border-black flex items-center justify-center font-black text-xs shrink-0 ${i === 0 ? 'bg-[#FFEB3B] text-black' : 'bg-white dark:bg-slate-700 text-gray-600 dark:text-slate-200'}`}>
                                                             {i + 1}
                                                         </div>
-                                                        <div className="w-8 h-8 rounded-lg bg-white border-2 border-black flex items-center justify-center relative overflow-hidden shrink-0">
+                                                        <div className="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border-2 border-black flex items-center justify-center relative overflow-hidden shrink-0">
                                                             <div className="w-7 h-7">{playerAvatar.component}</div>
                                                         </div>
                                                         <span className="font-black text-sm truncate">
@@ -1329,19 +1374,23 @@ const GameRoom = () => {
 
                                     <div className="flex flex-col items-center gap-2">
                                         <span className="text-xs md:text-sm font-bold uppercase tracking-widest text-gray-400">Next round in</span>
-                                        <div className="text-3xl md:text-4xl font-black font-mono text-black">{gameState.timer}</div>
+                                        <div className="text-3xl md:text-4xl font-black font-mono text-black dark:text-slate-100">{gameState.timer}</div>
                                     </div>
                                 </div>
-                            </div>
+                            </motion.div>
                         )
                     }
 
                     {/* FINAL RESULTS VIEW */}
                     {
                         gameState.currentState === 'RESULTS' && (
-                            <div
+                            <motion.div
                                 key="results"
-                                className="flex-1 overflow-y-auto bg-white absolute inset-0 z-30 flex justify-center items-start"
+                                initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                                animate={{ opacity: 1, scale: 1, y: 0 }}
+                                exit={{ opacity: 0 }}
+                                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                                className="flex-1 overflow-y-auto bg-white dark:bg-[#0f172a] absolute inset-0 z-30 flex justify-center items-start"
                             >
                                 <ResultsView
                                     players={gameState.players}
@@ -1350,13 +1399,14 @@ const GameRoom = () => {
                                     gameMode={gameState.gameMode}
                                     artworks={matchArtworks}
                                 />
-                            </div>
+                            </motion.div>
                         )
                     }
+                    </AnimatePresence>
                 </div>
 
                 {/* RIGHT SIDEBAR - CHAT (Desktop >=1024px: Always Visible, Mobile/Tablet: Tab) */}
-                <div className={`${mobileTab === 'CHAT' ? 'absolute inset-3 z-40 flex bg-white rounded-2xl border-[3px] border-black overflow-hidden' : 'hidden'} lg:flex lg:relative lg:w-72 xl:w-80 lg:border-l-[3px] lg:border-black flex-col z-10 shrink-0 bg-white`}>
+                <div className={`${mobileTab === 'CHAT' ? 'absolute inset-3 z-40 flex bg-white dark:bg-[#162036] rounded-2xl border-[3px] border-black dark:border-slate-500 overflow-hidden' : 'hidden'} lg:flex lg:relative lg:w-72 xl:w-80 lg:border-l-[3px] lg:border-black dark:lg:border-slate-600 flex-col z-10 shrink-0 bg-white dark:bg-[#162036] transition-colors duration-200`}>
                     <ChatPanel
                         messages={gameState.chatMessages}
                         onSendMessage={handleSendMessage}

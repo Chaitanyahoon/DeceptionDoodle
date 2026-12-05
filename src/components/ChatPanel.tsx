@@ -52,21 +52,21 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                     <div
                         key={msg.id}
                         className={`text-sm break-words ${msg.type === 'SYSTEM'
-                            ? 'text-green-600 font-bold text-center py-1 bg-green-50 rounded-lg my-1 border-2 border-green-200'
+                            ? 'text-green-700 dark:text-emerald-300 font-bold text-center py-1 bg-green-50 dark:bg-emerald-950/60 rounded-lg my-1 border-2 border-green-200 dark:border-emerald-700'
                             : msg.type === 'GUESS' && msg.isCorrect
-                                ? 'text-green-600 font-bold'
-                                : 'text-black'
+                                ? 'text-green-600 dark:text-emerald-400 font-bold'
+                                : 'text-black dark:text-slate-100'
                             }`}
                     >
                         {msg.type === 'SYSTEM' ? (
                             <span>{msg.text}</span>
                         ) : (
                             <>
-                                <span className={`${msg.playerId === myPlayerId ? 'text-purple-600' : 'text-gray-600'
+                                <span className={`${msg.playerId === myPlayerId ? 'text-purple-600 dark:text-sky-400' : 'text-gray-600 dark:text-slate-400'
                                     } font-black mr-2`}>
                                     {msg.playerName}:
                                 </span>
-                                <span className={msg.isCorrect ? 'text-green-600 font-bold' : 'text-gray-900 font-medium'}>
+                                <span className={msg.isCorrect ? 'text-green-600 dark:text-emerald-400 font-bold' : 'text-gray-900 dark:text-slate-100 font-medium'}>
                                     {msg.text}
                                 </span>
                             </>
@@ -79,7 +79,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
             {/* Active Word Length Strip for Guessers */}
             {hintMeta && (
                 <div className="px-4 pt-2 pb-0 flex items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-2 min-w-0 truncate font-mono font-black text-black">
+                    <div className="flex items-center gap-2 min-w-0 truncate font-mono font-black text-black dark:text-slate-100">
                         {hintMeta.words.map((segment, idx) => (
                             <span key={idx} className="tracking-[0.2em]">
                                 {segment}
@@ -106,9 +106,9 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                                   ? 'Drawing mode: chat is paused'
                                   : 'Type your guess here...'
                         }
-                        className={`w-full bg-white border-2 border-black rounded-xl py-3 pl-4 ${
+                        className={`w-full bg-white dark:bg-slate-800 border-2 border-black dark:border-slate-500 rounded-xl py-3 pl-4 ${
                             hintMeta ? 'pr-24' : 'pr-12'
-                        } text-black placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-purple-200 shadow-[2px_2px_0px_#000] ${isReadOnly ? 'opacity-60 cursor-not-allowed' : 'opacity-100'}`}
+                        } text-black dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-400 focus:outline-none focus:ring-4 focus:ring-purple-200 dark:focus:ring-sky-500/40 shadow-[2px_2px_0px_var(--shadow-ink)] ${isReadOnly ? 'opacity-60 cursor-not-allowed' : 'opacity-100'}`}
                         disabled={isReadOnly}
                         aria-disabled={isReadOnly}
                     />

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
     AVATARS,
     AVATAR_COLORS,
@@ -77,6 +78,7 @@ const GEAR_LABELS: Record<(typeof AVATAR_GEAR)[number], string> = {
 
 const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSelect, compact = false }) => {
     const [mode, setMode] = useState<SelectorMode>('preset');
+    const tabGroupId = useId();
     const { name, traits } = parseAvatarTraits(currentAvatarId);
     const presetIndex = AVATARS.findIndex(a => a.id === currentAvatarId);
     const colorHex = AVATAR_COLORS[traits.colorIndex]?.hex || AVATAR_COLORS[0].hex;
@@ -183,10 +185,10 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSele
             aria-label="Avatar selector"
             tabIndex={0}
             onKeyDown={handleKey}
-            className="flex flex-col items-center gap-2.5 bg-white p-3 sm:p-3.5 rounded-3xl border-[3px] border-black shadow-[4px_4px_0px_#000] focus:outline-none focus:ring-4 focus:ring-yellow-200 w-full"
+            className="flex flex-col items-center gap-2.5 bg-white dark:bg-[#162036] p-3 sm:p-3.5 rounded-3xl border-[3px] border-black dark:border-slate-500 shadow-[4px_4px_0px_var(--shadow-ink)] focus:outline-none focus:ring-4 focus:ring-yellow-200 dark:focus:ring-sky-500/40 w-full transition-colors duration-200"
         >
             <div className="flex items-center justify-between w-full px-1">
-                <h3 className="font-black uppercase tracking-wider text-xs text-gray-500">Character</h3>
+                <h3 className="font-black uppercase tracking-wider text-xs text-gray-500 dark:text-slate-400">Character</h3>
                 <div className="flex items-center gap-2">
                     <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-yellow-100 border-2 border-black text-black">
                         {activeBadge}
@@ -196,9 +198,9 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSele
                         onClick={randomize}
                         title="Randomize character"
                         aria-label="Randomize character"
-                        className="p-1.5 rounded-lg border-2 border-black bg-white hover:bg-yellow-100 transition-colors"
+                        className="p-1.5 rounded-lg border-2 border-black dark:border-slate-500 bg-white dark:bg-slate-800 hover:bg-yellow-100 dark:hover:bg-slate-700 text-black dark:text-slate-100 transition-colors active:scale-95"
                     >
-                        <Shuffle className="w-3.5 h-3.5 text-black" />
+                        <Shuffle className="w-3.5 h-3.5" />
                     </button>
                 </div>
             </div>
@@ -208,23 +210,29 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSele
                     type="button"
                     onClick={() => step(-1)}
                     aria-label={`Previous ${mode}`}
-                    className="p-2.5 bg-white text-black border-[3px] border-black rounded-full hover:bg-yellow-100 active:translate-y-[1px] transition-transform"
+                    className="p-2.5 bg-white dark:bg-slate-800 text-black dark:text-slate-100 border-[3px] border-black dark:border-slate-500 rounded-full hover:bg-yellow-100 dark:hover:bg-slate-700 active:translate-y-[1px] transition-transform"
                 >
                     <ChevronLeft className="w-5 h-5" />
                 </button>
 
-                <div className="w-[72px] h-[72px] sm:w-20 sm:h-20 rounded-2xl border-[3px] border-black flex items-center justify-center relative overflow-hidden bg-slate-50 shadow-cartoon-sm">
-                    <div className="absolute inset-0 opacity-25" style={{ backgroundColor: colorHex }} />
-                    <div className="w-14 h-14 sm:w-16 sm:h-16 z-10 flex items-center justify-center">
+                <div className="w-[72px] h-[72px] sm:w-20 sm:h-20 rounded-2xl border-[3px] border-black dark:border-slate-500 flex items-center justify-center relative overflow-hidden bg-slate-50 dark:bg-slate-800/90 shadow-cartoon-sm">
+                    <div className="absolute inset-0 opacity-25 dark:opacity-35" style={{ backgroundColor: colorHex }} />
+                    <motion.div
+                        key={currentAvatarId}
+                        initial={{ scale: 0.88, opacity: 0.65 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                        className="w-14 h-14 sm:w-16 sm:h-16 z-10 flex items-center justify-center"
+                    >
                         {mode === 'preset' ? getAvatarById(currentAvatarId).component : <DoodleAvatar traits={traits} />}
-                    </div>
+                    </motion.div>
                 </div>
 
                 <button
                     type="button"
                     onClick={() => step(1)}
                     aria-label={`Next ${mode}`}
-                    className="p-2.5 bg-white text-black border-[3px] border-black rounded-full hover:bg-yellow-100 active:translate-y-[1px] transition-transform"
+                    className="p-2.5 bg-white dark:bg-slate-800 text-black dark:text-slate-100 border-[3px] border-black dark:border-slate-500 rounded-full hover:bg-yellow-100 dark:hover:bg-slate-700 active:translate-y-[1px] transition-transform"
                 >
                     <ChevronRight className="w-5 h-5" />
                 </button>
@@ -239,22 +247,32 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSele
                             { id: 'hat', label: 'Hat' },
                             { id: 'eyes', label: 'Eyes' },
                             { id: 'gear', label: 'Gear' }
-                        ] as const).map(item => (
-                            <button
-                                key={item.id}
-                                type="button"
-                                role="tab"
-                                aria-selected={mode === item.id}
-                                onClick={() => setMode(item.id)}
-                                className={`py-1.5 px-1 text-[11px] font-black uppercase rounded-xl border-2 border-black transition-colors ${
-                                    mode === item.id
-                                        ? 'bg-primary text-black shadow-cartoon-sm'
-                                        : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
-                                }`}
-                            >
-                                {item.label}
-                            </button>
-                        ))}
+                        ] as const).map(item => {
+                            const selected = mode === item.id;
+                            return (
+                                <button
+                                    key={item.id}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={selected}
+                                    onClick={() => setMode(item.id)}
+                                    className={`relative py-1.5 px-1 text-[11px] font-black uppercase rounded-xl border-2 border-black dark:border-slate-500 transition-colors overflow-hidden ${
+                                        selected
+                                            ? 'text-black shadow-cartoon-sm'
+                                            : 'bg-gray-50 dark:bg-slate-800/80 text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-700'
+                                    }`}
+                                >
+                                    {selected && (
+                                        <motion.span
+                                            layoutId={`avatar-tab-pill-${tabGroupId}`}
+                                            transition={{ type: 'spring', stiffness: 480, damping: 34 }}
+                                            className="absolute inset-0 bg-primary rounded-[10px]"
+                                        />
+                                    )}
+                                    <span className="relative z-10">{item.label}</span>
+                                </button>
+                            );
+                        })}
                     </div>
 
                     {mode === 'color' ? (
@@ -267,26 +285,26 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSele
                                     aria-label={`Color ${c.label}`}
                                     onClick={() => applyTraitUpdate({ colorIndex: idx })}
                                     className={`w-5 h-5 sm:w-[22px] sm:h-[22px] rounded-full border-2 border-black transition-transform ${
-                                        traits.colorIndex === idx ? 'scale-110 ring-2 ring-black' : 'hover:scale-105'
+                                        traits.colorIndex === idx ? 'scale-110 ring-2 ring-black dark:ring-white' : 'hover:scale-105'
                                     }`}
                                     style={{ backgroundColor: c.hex }}
                                 />
                             ))}
                         </div>
                     ) : modeStatus ? (
-                        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 border-2 border-black">
-                            <span className="text-[11px] font-bold text-gray-700 truncate">
+                        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-2 border-black dark:border-slate-500">
+                            <span className="text-[11px] font-bold text-gray-700 dark:text-slate-200 truncate">
                                 {modeStatus.label}
                             </span>
                             <div className="flex items-center gap-1.5 shrink-0">
-                                <span className="text-[10px] font-mono font-black text-gray-500">
+                                <span className="text-[10px] font-mono font-black text-gray-500 dark:text-slate-400">
                                     {modeStatus.count}
                                 </span>
                                 {modeStatus.canReset && (
                                     <button
                                         type="button"
                                         onClick={modeStatus.reset}
-                                        className="px-2 py-0.5 rounded-md border-2 border-black bg-white hover:bg-yellow-100 font-black text-[10px] uppercase text-black"
+                                        className="px-2 py-0.5 rounded-md border-2 border-black dark:border-slate-500 bg-white dark:bg-slate-700 hover:bg-yellow-100 dark:hover:bg-slate-600 font-black text-[10px] uppercase text-black dark:text-slate-100"
                                     >
                                         Reset
                                     </button>

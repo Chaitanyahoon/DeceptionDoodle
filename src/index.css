@@ -5,11 +5,30 @@
 @layer base {
     :root {
         --brand-blue: #1e88e5;
+        --brand-dots: rgba(255, 255, 255, 0.35);
         --brand-yellow: #ffeb3b;
         --brand-sky: #93c5fd;
         --surface-cream: #fffdf5;
         --surface-white: #ffffff;
+        --surface-subtle: #f8fafc;
         --ink-black: #000000;
+        --ink-muted: #4b5563;
+        --border-ink: #000000;
+        --shadow-ink: #000000;
+    }
+
+    :root.dark {
+        --brand-blue: #0b1120;
+        --brand-dots: rgba(148, 163, 184, 0.16);
+        --brand-yellow: #ffeb3b;
+        --brand-sky: #38bdf8;
+        --surface-cream: #0f172a;
+        --surface-white: #162036;
+        --surface-subtle: #1e293b;
+        --ink-black: #f8fafc;
+        --ink-muted: #94a3b8;
+        --border-ink: #475569;
+        --shadow-ink: #020617;
     }
 
     html, body {
@@ -20,8 +39,9 @@
         font-family: 'Fredoka', sans-serif;
         background-color: var(--brand-blue);
         color: var(--ink-black);
-        background-image: radial-gradient(rgba(255, 255, 255, 0.35) 2px, transparent 2px);
+        background-image: radial-gradient(var(--brand-dots) 2px, transparent 2px);
         background-size: 24px 24px;
+        transition: background-color 220ms ease, color 220ms ease;
     }
 
     button:focus-visible,
@@ -30,16 +50,24 @@
         outline: 3px solid #2563eb;
         outline-offset: 2px;
     }
+
+    :root.dark button:focus-visible,
+    :root.dark input:focus-visible,
+    :root.dark a:focus-visible {
+        outline-color: #38bdf8;
+    }
 }
 
 @layer components {
     .btn-bubble {
-        @apply relative border-b-[6px] active:border-b-0 active:translate-y-[6px] transition-transform duration-100 font-bold uppercase tracking-wide rounded-2xl shadow-xl border-black;
+        border-color: #000000;
+        transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, border-color 180ms ease, filter 160ms ease;
+        @apply relative border-b-[6px] active:border-b-0 active:translate-y-[6px] font-bold uppercase tracking-wide rounded-2xl shadow-xl;
     }
 
     .btn-primary {
         background-color: var(--brand-yellow);
-        @apply text-black hover:brightness-110 btn-bubble border-[3px];
+        @apply text-black hover:brightness-105 btn-bubble border-[3px];
     }
 
     .btn-primary:disabled,
@@ -49,37 +77,49 @@
     }
 
     .btn-icon {
+        transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, color 160ms ease;
         @apply inline-flex items-center justify-center rounded-full min-w-[40px] min-h-[40px] w-10 h-10 p-1.5;
     }
 
     .btn-secondary {
-        @apply bg-white text-black hover:bg-gray-50 btn-bubble border-[3px];
+        background-color: var(--surface-white);
+        color: var(--ink-black);
+        border-color: var(--border-ink);
+        @apply btn-bubble border-[3px] hover:brightness-95 dark:hover:brightness-110;
     }
 
     .card-cartoon {
         background-color: var(--surface-white);
-        @apply border-[4px] border-black rounded-[2rem];
-        box-shadow: 8px 8px 0px rgba(0, 0, 0, 0.2);
+        border-color: var(--border-ink);
+        color: var(--ink-black);
+        transition: background-color 220ms ease, border-color 220ms ease;
+        @apply border-[4px] rounded-[2rem];
+        box-shadow: 8px 8px 0px rgba(0, 0, 0, 0.25);
     }
 
     .bg-paper {
         background-color: var(--surface-cream);
+        transition: background-color 220ms ease;
     }
 
     .shadow-cartoon {
-        box-shadow: 4px 4px 0px var(--ink-black);
+        box-shadow: 4px 4px 0px var(--shadow-ink);
     }
 
     .shadow-cartoon-sm {
-        box-shadow: 2px 2px 0px var(--ink-black);
+        box-shadow: 2px 2px 0px var(--shadow-ink);
     }
 
     .input-cartoon {
-        @apply w-full bg-white border-[3px] border-black rounded-xl p-4 font-bold text-black placeholder-gray-400 focus:outline-none focus:-translate-y-1 transition-transform;
+        background-color: var(--surface-subtle);
+        border-color: var(--border-ink);
+        color: var(--ink-black);
+        transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, border-color 180ms ease;
+        @apply w-full border-[3px] rounded-xl p-4 font-bold placeholder-gray-400 dark:placeholder-slate-400 focus:outline-none focus:-translate-y-1;
     }
 
     .input-cartoon:focus {
-        box-shadow: 4px 4px 0px var(--ink-black);
+        box-shadow: 4px 4px 0px var(--shadow-ink);
     }
 }
 
@@ -104,15 +144,43 @@
     }
 }
 
+@keyframes timer-urgent {
+    0%, 100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.06);
+    }
+}
+
 .animate-loading-sweep {
     animation: loading-sweep 1.6s ease-in-out infinite;
     will-change: transform;
 }
 
+.animate-timer-urgent {
+    animation: timer-urgent 0.75s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
+    body,
+    .btn-bubble,
+    .btn-icon,
+    .card-cartoon,
+    .bg-paper,
+    .input-cartoon {
+        transition: none;
+    }
+
     .animate-loading-sweep {
         animation: loading-pulse 1.6s ease-in-out infinite;
         width: 100%;
+        transform: none;
+    }
+
+    .animate-timer-urgent {
+        animation: none;
         transform: none;
     }
 }
@@ -132,6 +200,14 @@
     border-radius: 9999px;
 }
 
+:root.dark ::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.35);
+}
+
 ::-webkit-scrollbar-thumb:hover {
     background: rgba(17, 24, 39, 0.45);
+}
+
+:root.dark ::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.55);
 }

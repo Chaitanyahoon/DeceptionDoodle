@@ -52,23 +52,23 @@ export class ErrorBoundary extends React.Component<
     render() {
         if (this.state.hasError) {
             return (
-                <div className="min-h-screen w-full bg-[#1E88E5] text-black flex items-center justify-center p-4">
+                <div className="min-h-screen w-full text-[var(--ink-black)] flex items-center justify-center p-4">
                     <div className="card-cartoon max-w-md w-full p-6">
                         <div className="flex items-center gap-3 mb-4">
                             <AlertTriangle size={32} className="text-red-500" />
                             <h1 className="text-2xl font-black">Oops! Something went wrong</h1>
                         </div>
 
-                        <p className="text-gray-700 font-medium mb-4">
+                        <p className="text-gray-700 dark:text-slate-300 font-medium mb-4">
                             We encountered an unexpected error. The game state may be corrupted.
                         </p>
 
                         {this.state.error && this.state.errorInfo && (
-                            <details className="mb-4 bg-red-50 p-3 rounded-xl border-2 border-red-300">
-                                <summary className="cursor-pointer font-mono text-sm font-bold text-red-700 hover:text-red-900">
+                            <details className="mb-4 bg-red-50 dark:bg-red-950/50 p-3 rounded-xl border-2 border-red-300 dark:border-red-700">
+                                <summary className="cursor-pointer font-mono text-sm font-bold text-red-700 dark:text-red-300 hover:text-red-900">
                                     Error Details
                                 </summary>
-                                <pre className="mt-2 text-xs text-red-800 overflow-auto max-h-48 whitespace-pre-wrap break-words">
+                                <pre className="mt-2 text-xs text-red-800 dark:text-red-200 overflow-auto max-h-48 whitespace-pre-wrap break-words">
                                     {this.state.error.toString()}
                                     {'\n\n'}
                                     {this.state.errorInfo?.componentStack}
@@ -92,7 +92,7 @@ export class ErrorBoundary extends React.Component<
                             </button>
                         </div>
 
-                        <p className="text-xs text-gray-500 font-medium mt-4 text-center">
+                        <p className="text-xs text-gray-500 dark:text-slate-400 font-medium mt-4 text-center">
                             If this keeps happening, try clearing your browser cache or joining a different room.
                         </p>
                     </div>

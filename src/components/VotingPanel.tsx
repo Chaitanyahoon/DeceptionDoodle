@@ -54,15 +54,15 @@ const VotingPanel: React.FC<VotingPanelProps> = ({
                         </button>
                     )}
                 </div>
-                <h2 className="text-2xl md:text-4xl font-black text-black">
+                <h2 className="text-2xl md:text-4xl font-black text-black dark:text-slate-100">
                     Who is the Fake Artist?
                 </h2>
                 {!isFakeArtist && wordReminder && wordReminder !== '???' && (
-                    <p className="text-xs font-bold text-gray-700">
-                        Secret word was <span className="text-black font-black">{wordReminder}</span>
+                    <p className="text-xs font-bold text-gray-700 dark:text-slate-300">
+                        Secret word was <span className="text-black dark:text-slate-100 font-black">{wordReminder}</span>
                     </p>
                 )}
-                <p className="text-sm md:text-base text-gray-600 font-bold">
+                <p className="text-sm md:text-base text-gray-600 dark:text-slate-300 font-bold">
                     {hasVoted
                         ? `Vote locked in. Waiting for others (${votedCount}/${connectedPlayers.length})`
                         : `Pick the player who didn't know the secret word (${votedCount}/${connectedPlayers.length} voted)`}
@@ -84,19 +84,19 @@ const VotingPanel: React.FC<VotingPanelProps> = ({
                                 soundManager.playPop();
                                 onVote(player.id);
                             }}
-                            className={`p-3.5 rounded-2xl border-[3px] border-black flex flex-col items-center gap-2 transition-transform ${
+                            className={`p-3.5 rounded-2xl border-[3px] border-black dark:border-slate-500 flex flex-col items-center gap-2 transition-transform ${
                                 isMe
-                                    ? 'bg-gray-100 opacity-70 cursor-not-allowed'
+                                    ? 'bg-gray-100 dark:bg-slate-800/60 opacity-70 cursor-not-allowed'
                                     : hasVoted
-                                    ? 'bg-white opacity-80 cursor-default'
-                                    : 'bg-white hover:bg-yellow-100 hover:-translate-y-1 shadow-cartoon active:translate-y-0'
+                                    ? 'bg-white dark:bg-slate-800 opacity-80 cursor-default'
+                                    : 'bg-white dark:bg-slate-800 hover:bg-yellow-100 dark:hover:bg-slate-700 hover:-translate-y-1 shadow-cartoon active:translate-y-0'
                             }`}
                         >
-                            <div className="relative w-16 h-16 rounded-2xl border-2 border-black bg-white flex items-center justify-center overflow-hidden">
-                                <div className="absolute inset-0 opacity-20" style={{ backgroundColor: avatar.color }} />
+                            <div className="relative w-16 h-16 rounded-2xl border-2 border-black dark:border-slate-500 bg-white dark:bg-slate-900 flex items-center justify-center overflow-hidden">
+                                <div className="absolute inset-0 opacity-20 dark:opacity-30" style={{ backgroundColor: avatar.color }} />
                                 <div className="w-12 h-12 z-10">{avatar.component}</div>
                             </div>
-                            <span className="font-black text-sm text-black truncate max-w-full">
+                            <span className="font-black text-sm text-black dark:text-slate-100 truncate max-w-full">
                                 {player.name} {isMe ? '(You)' : ''}
                             </span>
                             {player.hasVoted && (
