@@ -7,15 +7,45 @@ interface ToneOptions {
     peakGain?: number;
     delay?: number;
     attack?: number;
+    waveform?: OscillatorType;
+    warmthOvertone?: number;
 }
 
-class SoundManager {
+const COUNTDOWN_PITCHES: Record<number, number> = {
+    10: 392.0, // G4 gentle 10s heads-up
+    5: 440.0,  // A4
+    4: 493.88, // B4
+    3: 523.25, // C5
+    2: 587.33, // D5
+    1: 659.25  // E5
+};
+
+/**
+ * Compute gentle ascending woodblock/marimba pitch for countdown urgency.
+ */
+export const getCountdownPitch = (secondsLeft: number): number => {
+    const rounded = Math.max(1, Math.round(secondsLeft));
+    return COUNTDOWN_PITCHES[rounded] ?? (secondsLeft > 5 ? 392.0 : 440.0);
+};
+
+export const triggerHaptic = (pattern: number | number[] = 12): void => {
+    if (typeof window === 'undefined' || typeof navigator === 'undefined') return;
+    if (typeof navigator.vibrate !== 'function') return;
+    try {
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+        navigator.vibrate(pattern);
+    } catch {
+        // Ignore restricted vibration contexts
+    }
+};
+
+export class SoundManager {
     private ctx: AudioContext | null = null;
-    private masterLowpass: BiquadFilterNode | null = null;
+    private masterInput: AudioNode | null = null;
     private muted: boolean = false;
     private sfxVolume: number = 0.28;
 
-    constructor() {
+    constructor(private readonly createAudioContext?: () => AudioContext | null) {
         try {
             this.muted = localStorage.getItem(MUTE_STORAGE_KEY) === '1';
         } catch {
@@ -28,20 +58,38 @@ class SoundManager {
 
         try {
             if (!this.ctx) {
-                type AudioContextConstructor = new () => AudioContext;
-                const AudioContextClass = (window.AudioContext ||
-                    (window as unknown as { webkitAudioContext?: AudioContextConstructor }).webkitAudioContext) as
-                    | AudioContextConstructor
-                    | undefined;
-                if (AudioContextClass) {
-                    this.ctx = new AudioContextClass();
-                    // Global gentle low-pass shelf keeps all UI chimes warm and never shrill
-                    const filter = this.ctx.createBiquadFilter();
+                let nextCtx: AudioContext | null = null;
+                if (this.createAudioContext) {
+                    nextCtx = this.createAudioContext();
+                } else {
+                    type AudioContextConstructor = new () => AudioContext;
+                    const AudioContextClass = (window.AudioContext ||
+                        (window as unknown as { webkitAudioContext?: AudioContextConstructor }).webkitAudioContext) as
+                        | AudioContextConstructor
+                        | undefined;
+                    if (AudioContextClass) {
+                        nextCtx = new AudioContextClass();
+                    }
+                }
+
+                if (nextCtx) {
+                    this.ctx = nextCtx;
+                    // Global low-pass shelf + compressor keep multi-note chords warm and clip-free
+                    const filter = nextCtx.createBiquadFilter();
                     filter.type = 'lowpass';
-                    filter.frequency.value = 1150;
+                    filter.frequency.value = 1350;
                     filter.Q.value = 0.7;
-                    filter.connect(this.ctx.destination);
-                    this.masterLowpass = filter;
+
+                    if (typeof nextCtx.createDynamicsCompressor === 'function') {
+                        const comp = nextCtx.createDynamicsCompressor();
+                        comp.threshold.value = -16;
+                        comp.ratio.value = 4;
+                        filter.connect(comp);
+                        comp.connect(nextCtx.destination);
+                    } else {
+                        filter.connect(nextCtx.destination);
+                    }
+                    this.masterInput = filter;
                 }
             }
             if (this.ctx && this.ctx.state === 'suspended') {
@@ -53,8 +101,8 @@ class SoundManager {
             return null;
         }
 
-        if (!this.ctx || !this.masterLowpass) return null;
-        return { ctx: this.ctx, destination: this.masterLowpass };
+        if (!this.ctx || !this.masterInput) return null;
+        return { ctx: this.ctx, destination: this.masterInput };
     }
 
     private playTone({
@@ -63,7 +111,9 @@ class SoundManager {
         duration,
         peakGain = 0.2,
         delay = 0,
-        attack = 0.012
+        attack = 0.012,
+        waveform = 'sine',
+        warmthOvertone = 0
     }: ToneOptions): void {
         const audio = this.ensureOutput();
         if (!audio) return;
@@ -73,13 +123,12 @@ class SoundManager {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
 
-        osc.type = 'sine';
+        osc.type = waveform;
         osc.frequency.setValueAtTime(freqStart, startTime);
         if (freqEnd !== freqStart) {
             osc.frequency.exponentialRampToValueAtTime(freqEnd, startTime + duration);
         }
 
-        // Smooth attack & tail envelope eliminates clicks on note start/stop
         const safeAttack = Math.min(attack, duration * 0.4);
         const scaledPeak = Math.max(0.002, peakGain * this.sfxVolume);
         gain.gain.setValueAtTime(0.0001, startTime);
@@ -90,6 +139,20 @@ class SoundManager {
         gain.connect(destination);
         osc.start(startTime);
         osc.stop(startTime + duration + 0.02);
+
+        if (warmthOvertone > 0) {
+            const subOsc = ctx.createOscillator();
+            const subGain = ctx.createGain();
+            subOsc.type = 'triangle';
+            subOsc.frequency.setValueAtTime(freqStart * 2, startTime);
+            subGain.gain.setValueAtTime(0.0001, startTime);
+            subGain.gain.linearRampToValueAtTime(scaledPeak * warmthOvertone, startTime + safeAttack);
+            subGain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration * 0.75);
+            subOsc.connect(subGain);
+            subGain.connect(destination);
+            subOsc.start(startTime);
+            subOsc.stop(startTime + duration + 0.02);
+        }
     }
 
     public isMuted(): boolean {
@@ -106,36 +169,141 @@ class SoundManager {
     }
 
     public playPop(): void {
-        this.playTone({ freqStart: 320, freqEnd: 460, duration: 0.09, peakGain: 0.35, attack: 0.008 });
+        this.playTone({ freqStart: 320, freqEnd: 460, duration: 0.09, peakGain: 0.34, attack: 0.008 });
+    }
+
+    public playSoftSweep(): void {
+        this.playTone({
+            freqStart: 420,
+            freqEnd: 240,
+            duration: 0.11,
+            peakGain: 0.2,
+            attack: 0.008,
+            waveform: 'triangle'
+        });
+    }
+
+    public playWordPrompt(): void {
+        [329.63, 440.0].forEach((freq, i) => {
+            this.playTone({
+                freqStart: freq,
+                duration: 0.18,
+                peakGain: 0.22,
+                delay: i * 0.065,
+                attack: 0.01,
+                warmthOvertone: 0.18
+            });
+        });
     }
 
     public playSuccess(): void {
-        // Warm C-major marimba arpeggio (all <= 660Hz)
         [392.0, 440.0, 523.25, 659.25].forEach((freq, i) => {
-            this.playTone({ freqStart: freq, duration: 0.32, peakGain: 0.28, delay: i * 0.06, attack: 0.014 });
+            this.playTone({
+                freqStart: freq,
+                duration: 0.32,
+                peakGain: 0.28,
+                delay: i * 0.06,
+                attack: 0.014,
+                warmthOvertone: 0.15
+            });
         });
     }
 
     public playVictory(): void {
-        // Mellow celebratory chord progression without sharp high partials
         [392.0, 493.88, 587.33, 783.99].forEach((freq, i) => {
-            this.playTone({ freqStart: freq, duration: 0.48, peakGain: 0.3, delay: i * 0.075, attack: 0.016 });
+            this.playTone({
+                freqStart: freq,
+                duration: 0.5,
+                peakGain: 0.3,
+                delay: i * 0.075,
+                attack: 0.016,
+                warmthOvertone: 0.2
+            });
         });
     }
 
-    public playTick(): void {
-        // Soft muted woodblock tick instead of harsh 1100Hz triangle
-        this.playTone({ freqStart: 480, freqEnd: 340, duration: 0.065, peakGain: 0.24, attack: 0.006 });
+    public playTick(secondsLeft = 5): void {
+        const pitch = getCountdownPitch(secondsLeft);
+        const isFinalBurst = secondsLeft <= 3;
+        this.playTone({
+            freqStart: pitch,
+            freqEnd: pitch * 0.72,
+            duration: isFinalBurst ? 0.08 : 0.065,
+            peakGain: secondsLeft > 5 ? 0.18 : isFinalBurst ? 0.3 : 0.24,
+            attack: 0.005,
+            warmthOvertone: isFinalBurst ? 0.2 : 0
+        });
     }
 
-    public playTurnStart(): void {
-        [261.63, 329.63, 392.0].forEach((freq) => {
-            this.playTone({ freqStart: freq, duration: 0.6, peakGain: 0.16, attack: 0.08 });
+    public playTurnStart(isFakeArtist = false): void {
+        if (isFakeArtist) {
+            // Cheeky stealth minor-sixth motif for secret Fake Artist assignment
+            [293.66, 349.23, 466.16].forEach((freq, i) => {
+                this.playTone({
+                    freqStart: freq,
+                    duration: 0.38,
+                    peakGain: 0.22,
+                    delay: i * 0.085,
+                    attack: 0.02,
+                    waveform: 'triangle'
+                });
+            });
+            return;
+        }
+        [261.63, 329.63, 392.0].forEach((freq, i) => {
+            this.playTone({
+                freqStart: freq,
+                duration: 0.45,
+                peakGain: 0.19,
+                delay: i * 0.045,
+                attack: 0.04,
+                warmthOvertone: 0.15
+            });
+        });
+    }
+
+    public playYourTurn(): void {
+        triggerHaptic(16);
+        [440.0, 587.33].forEach((freq, i) => {
+            this.playTone({
+                freqStart: freq,
+                duration: 0.2,
+                peakGain: 0.26,
+                delay: i * 0.07,
+                attack: 0.01,
+                warmthOvertone: 0.22
+            });
+        });
+    }
+
+    public playVoteStart(): void {
+        [349.23, 293.66].forEach((freq, i) => {
+            this.playTone({
+                freqStart: freq,
+                duration: 0.26,
+                peakGain: 0.26,
+                delay: i * 0.11,
+                attack: 0.014,
+                waveform: 'triangle'
+            });
+        });
+    }
+
+    public playRoundReveal(positive = true): void {
+        const notes = positive ? [392.0, 523.25, 659.25] : [392.0, 369.99, 329.63];
+        notes.forEach((freq, i) => {
+            this.playTone({
+                freqStart: freq,
+                duration: 0.34,
+                peakGain: 0.26,
+                delay: i * 0.075,
+                attack: 0.014,
+                warmthOvertone: 0.16
+            });
         });
     }
 
     public playJoin(): void {
-        // Welcoming ascending two-note chime
         [392.0, 523.25].forEach((freq, i) => {
             this.playTone({ freqStart: freq, duration: 0.32, peakGain: 0.26, delay: i * 0.11, attack: 0.014 });
         });

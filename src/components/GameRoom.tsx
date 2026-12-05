@@ -19,7 +19,7 @@ import WordSelectionPanel from './WordSelectionPanel';
 import PlayerList from './PlayerList';
 import LoadingScreen from './LoadingScreen'; // New Import
 import { v4 as uuidv4 } from 'uuid';
-import { soundManager } from '../utils/SoundManager';
+import { soundManager, triggerHaptic } from '../utils/SoundManager';
 import { getAvatarById } from '../data/avatars';
 import { getHintMeta } from '../utils/gameLogic';
 import AvatarSelector from './AvatarSelector';
@@ -369,14 +369,25 @@ const GameRoom = () => {
 
     // SFX & Artwork Finalization on Phase Transitions (Host + Clients)
     const prevPhaseRef = useRef(gameState.currentState);
+    const prevDrawerRef = useRef(gameState.currentDrawerId);
     useEffect(() => {
         const prevPhase = prevPhaseRef.current;
         const nextPhase = gameState.currentState;
         if (nextPhase !== prevPhase) {
-            if (nextPhase === 'WORD_SELECTION' || nextPhase === 'DRAWING') {
-                soundManager.playTurnStart();
+            if (nextPhase === 'WORD_SELECTION') {
+                soundManager.playWordPrompt();
+            } else if (nextPhase === 'DRAWING') {
+                const isFakeRole =
+                    gameState.gameMode === 'FAKE_ARTIST' && Boolean(peerId) && peerId === gameState.fakeArtistId;
+                soundManager.playTurnStart(isFakeRole);
+                if (peerId && peerId === gameState.currentDrawerId) {
+                    triggerHaptic(16);
+                }
             } else if (nextPhase === 'GUESSING') {
-                soundManager.playPop();
+                soundManager.playVoteStart();
+            } else if (nextPhase === 'TURN_RESULTS') {
+                const fakeEscaped = Boolean(gameState.roundSummary?.toLowerCase().includes('escaped'));
+                soundManager.playRoundReveal(!fakeEscaped);
             } else if (nextPhase === 'RESULTS') {
                 soundManager.playVictory();
             }
@@ -416,23 +427,48 @@ const GameRoom = () => {
         gameState.prompt,
         gameState.wordToGuess,
         gameState.fakeArtistId,
+        gameState.currentDrawerId,
+        gameState.roundSummary,
         gameState.gameMode,
         gameState.players,
+        peerId,
         currentMatchKey
     ]);
 
+    // SFX: Alert active drawer when Fake Artist baton hands off mid-round
+    useEffect(() => {
+        const nextDrawer = gameState.currentDrawerId;
+        if (
+            gameState.currentState === 'DRAWING' &&
+            gameState.gameMode === 'FAKE_ARTIST' &&
+            nextDrawer &&
+            prevDrawerRef.current &&
+            nextDrawer !== prevDrawerRef.current &&
+            nextDrawer === peerId
+        ) {
+            soundManager.playYourTurn();
+        }
+        prevDrawerRef.current = nextDrawer;
+    }, [gameState.currentState, gameState.gameMode, gameState.currentDrawerId, peerId]);
+
     const matchArtworks = artworkStore.matchKey === currentMatchKey ? artworkStore.items : [];
 
-    // SFX: Countdown Ticks (<= 5s)
+    // SFX: Escalating Timer Cues (10s heads-up + 5..1 final burst)
     const prevTimerRef = useRef(gameState.timer);
     useEffect(() => {
+        const isTimedTurn =
+            gameState.currentState === 'DRAWING' ||
+            gameState.currentState === 'GUESSING' ||
+            gameState.currentState === 'WORD_SELECTION';
         if (
             gameState.timer !== prevTimerRef.current &&
-            gameState.timer > 0 &&
-            gameState.timer <= 5 &&
-            (gameState.currentState === 'DRAWING' || gameState.currentState === 'GUESSING')
+            isTimedTurn &&
+            (gameState.timer === 10 || (gameState.timer > 0 && gameState.timer <= 5))
         ) {
-            soundManager.playTick();
+            soundManager.playTick(gameState.timer);
+            if (gameState.timer <= 3 && gameState.currentState !== 'WORD_SELECTION') {
+                triggerHaptic(10);
+            }
         }
         prevTimerRef.current = gameState.timer;
     }, [gameState.timer, gameState.currentState]);
@@ -451,18 +487,21 @@ const GameRoom = () => {
 
     const { showToast } = useToast();
     const handleUndo = () => {
+        soundManager.playSoftSweep();
         canvasRef.current?.undo();
         if (isHost) hostLogic.broadcastUndo();
         else clientLogic.sendUndo();
     };
 
     const handleRedo = () => {
+        soundManager.playPop();
         canvasRef.current?.redo();
         if (isHost) hostLogic.broadcastRedo();
         else clientLogic.sendRedo();
     };
 
     const handleClear = () => {
+        soundManager.playSoftSweep();
         canvasRef.current?.clear();
         if (isHost) hostLogic.broadcastClear();
         else clientLogic.sendClear();
