@@ -144,6 +144,7 @@ export const useGameHost = (
     const initialCategory = initialSettings?.category;
     const initialGameMode = initialSettings?.gameMode;
     const initialDifficulty = initialSettings?.difficulty;
+    const initialIsPublic = initialSettings?.isPublic;
 
     useEffect(() => {
         if (
@@ -152,7 +153,8 @@ export const useGameHost = (
                 initialDrawTime === undefined &&
                 initialCategory === undefined &&
                 initialGameMode === undefined &&
-                initialDifficulty === undefined)
+                initialDifficulty === undefined &&
+                initialIsPublic === undefined)
         ) {
             return;
         }
@@ -163,11 +165,13 @@ export const useGameHost = (
             const nextCategory = initialCategory ?? prev.settings.category;
             const nextGameMode = initialGameMode ?? prev.gameMode;
             const nextDifficulty = initialDifficulty ?? prev.settings.difficulty;
+            const nextIsPublic = initialIsPublic ?? prev.settings.isPublic;
             if (
                 prev.settings.rounds === nextRounds &&
                 prev.settings.drawTime === nextDrawTime &&
                 prev.settings.category === nextCategory &&
                 prev.settings.difficulty === nextDifficulty &&
+                prev.settings.isPublic === nextIsPublic &&
                 prev.gameMode === nextGameMode
             ) {
                 return prev;
@@ -180,11 +184,12 @@ export const useGameHost = (
                     rounds: nextRounds,
                     drawTime: nextDrawTime,
                     category: nextCategory,
-                    difficulty: nextDifficulty
+                    difficulty: nextDifficulty,
+                    isPublic: nextIsPublic
                 }
             };
         });
-    }, [enabled, initialRounds, initialDrawTime, initialCategory, initialGameMode, initialDifficulty]);
+    }, [enabled, initialRounds, initialDrawTime, initialCategory, initialGameMode, initialDifficulty, initialIsPublic]);
 
     // Cleanup timers on unmount
     useEffect(() => {

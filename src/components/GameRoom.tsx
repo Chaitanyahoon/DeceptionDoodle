@@ -214,12 +214,14 @@ const GameRoom = () => {
     const isPublicRoom = Boolean(gameState.settings.isPublic);
     const activePlayerCount = Math.max(1, gameState.players.filter(p => p.isConnected !== false).length);
     const activeSpectatorCount = (gameState.spectators || []).filter(s => s.isConnected !== false).length;
+    const wasPublishedRef = useRef(false);
 
     // Publish and heartbeat room metadata cleanly while host has Public visibility enabled
     useEffect(() => {
         if (!isHost || !isInitialized || !roomId || !isPublicRoom || gameState.currentState === 'RESULTS') {
             return;
         }
+        wasPublishedRef.current = true;
         const hostToken = getHostPublishToken(roomId);
         const syncNow = () => {
             void publishPublicRoom({
@@ -265,7 +267,8 @@ const GameRoom = () => {
     ]);
 
     useEffect(() => {
-        if (isHost && isInitialized && roomId && (!isPublicRoom || gameState.currentState === 'RESULTS')) {
+        if (wasPublishedRef.current && isHost && isInitialized && roomId && (!isPublicRoom || gameState.currentState === 'RESULTS')) {
+            wasPublishedRef.current = false;
             void unpublishPublicRoom(roomId, getHostPublishToken(roomId));
         }
     }, [isHost, isInitialized, roomId, isPublicRoom, gameState.currentState]);
@@ -641,36 +644,40 @@ const GameRoom = () => {
             )}
 
             {/* HEADER */}
-            <header className="h-14 sm:h-16 bg-white dark:bg-[#162036] border-b-[3px] border-black dark:border-slate-600 flex items-center justify-between px-3 sm:px-6 z-20 shrink-0 transition-colors duration-200">
-                <div className="flex items-center justify-between w-full gap-2">
-                    <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <header className="h-14 sm:h-16 bg-white dark:bg-[#162036] border-b-[3px] border-black dark:border-slate-600 flex items-center justify-between px-2.5 sm:px-6 z-20 shrink-0 transition-colors duration-200">
+                <div className="flex items-center justify-between w-full gap-1.5 sm:gap-2">
+                    <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
                         {gameState.currentState !== 'LOBBY' && (
                             <div
                                 role="status"
                                 aria-live="polite"
-                                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border-[3px] border-black min-w-[70px] justify-center bg-gradient-to-br from-yellow-300 to-yellow-200 text-black shadow-cartoon-sm transition-transform ${
+                                className={`flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl border-[3px] border-black min-w-[60px] sm:min-w-[70px] justify-center bg-gradient-to-br from-yellow-300 to-yellow-200 text-black shadow-cartoon-sm transition-transform shrink-0 ${
                                     gameState.timer <= 10 && gameState.timer > 0
                                         ? 'animate-timer-urgent ring-2 ring-red-400'
                                         : ''
                                 }`}
                             >
-                                <Clock className="w-4 h-4 text-black shrink-0" />
-                                <span className="font-black font-mono text-sm">{gameState.timer}s</span>
+                                <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-black shrink-0" />
+                                <span className="font-black font-mono text-xs sm:text-sm">{gameState.timer}s</span>
                             </div>
                         )}
 
-                        <div className="flex lg:hidden items-center gap-1.5 text-xs font-black truncate">
+                        <div className="flex lg:hidden items-center gap-1.5 text-xs font-black min-w-0">
                             {gameState.currentState !== 'LOBBY' && (
-                                <span className="bg-gray-100 dark:bg-slate-800 border-2 border-black dark:border-slate-500 text-black dark:text-slate-100 px-2 py-0.5 rounded-lg">
+                                <span className="bg-gray-100 dark:bg-slate-800 border-2 border-black dark:border-slate-500 text-black dark:text-slate-100 px-2 py-0.5 rounded-lg whitespace-nowrap shrink-0">
                                     R{gameState.round}/{gameState.settings.rounds}
                                 </span>
                             )}
-                            <span className="text-gray-700 dark:text-slate-200 truncate">
+                            <span
+                                className={`text-gray-700 dark:text-slate-200 truncate ${
+                                    gameState.currentState !== 'LOBBY' ? 'hidden sm:inline' : ''
+                                }`}
+                            >
                                 {gameState.gameMode === 'FAKE_ARTIST' ? 'Fake Artist' : 'Classic'}
                             </span>
                             {isSpectator && (
-                                <span className="bg-blue-100 border-2 border-black px-2 py-0.5 rounded-lg text-[10px] text-black">
-                                    Spectating
+                                <span className="bg-blue-100 border-2 border-black px-1.5 py-0.5 rounded-lg text-[10px] text-black whitespace-nowrap shrink-0">
+                                    Spec
                                 </span>
                             )}
                         </div>
@@ -705,7 +712,7 @@ const GameRoom = () => {
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                    <div className="flex items-center gap-1 sm:gap-2 shrink-0">
                         <ThemeToggle compact />
                         <button
                             type="button"
@@ -729,7 +736,7 @@ const GameRoom = () => {
                         <button
                             type="button"
                             onClick={copyRoomLink}
-                            className="btn-secondary px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 text-xs sm:text-sm"
+                            className="btn-secondary px-2 sm:px-3 py-1 sm:py-1.5 flex items-center gap-1 sm:gap-1.5 text-xs sm:text-sm"
                             title={streamerMode ? 'Copy invite link (room code hidden)' : 'Copy join link'}
                         >
                             <Copy className="w-3.5 h-3.5" />

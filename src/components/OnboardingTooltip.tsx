@@ -24,7 +24,7 @@ const OnboardingTooltip: React.FC = () => {
     };
 
     return (
-        <div className="fixed top-20 right-4 z-50 bg-white dark:bg-[#162036] border-[3px] border-black dark:border-slate-500 rounded-2xl p-3 w-64 sm:w-72 shadow-[6px_6px_0px_rgba(0,0,0,0.25)] text-black dark:text-slate-100">
+        <div className="hidden md:block fixed top-20 right-4 z-50 bg-white dark:bg-[#162036] border-[3px] border-black dark:border-slate-500 rounded-2xl p-3 w-64 sm:w-72 shadow-[6px_6px_0px_rgba(0,0,0,0.25)] text-black dark:text-slate-100">
             <div className="flex items-start gap-2.5">
                 <div className="flex-1">
                     <h4 className="font-black text-xs uppercase tracking-wider mb-0.5">Quick Tip</h4>
