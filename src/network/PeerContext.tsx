@@ -59,7 +59,7 @@ export const PeerProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     if (errType === 'unavailable-id') {
                         // Allow brief grace windows for PeerServer to close a refreshed tab's socket
                         let reclaimed = false;
-                        for (const waitMs of [700, 1500]) {
+                        for (const waitMs of [700, 1500, 2500]) {
                             await new Promise(resolve => setTimeout(resolve, waitMs));
                             try {
                                 id = await peerManager.initialize(peerId, options);

@@ -230,7 +230,7 @@ const GameRoom = () => {
         }
     }, [isInitialized, isHost]);
     const hostLogic = useGameHost(
-        isHost,
+        isHost && isInitialized,
         playerName,
         avatarId,
         settings,
@@ -347,6 +347,8 @@ const GameRoom = () => {
                     console.warn('Failed to persist ROOM_STATE on unload', e);
                 }
             }
+            // Release signaling ID cleanly so reloading the tab does not collide with unavailable-id
+            peerManager.destroy();
         };
 
         window.addEventListener('beforeunload', handleBeforeUnload);
