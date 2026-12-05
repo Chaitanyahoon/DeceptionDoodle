@@ -316,9 +316,17 @@ const GameRoom = () => {
         prevPlayerCount.current = gameState.players.length;
     }, [gameState.players.length]);
 
-    // SFX: Chat Message & Correct Guess Chime
+    // SFX: Chat Message & Correct Guess Chime (ignore initial guest state snapshot)
     const prevMsgCount = useRef(gameState.chatMessages.length);
+    const hasSyncedChatRef = useRef(isHost || gameState.players.length > 0);
     useEffect(() => {
+        if (!hasSyncedChatRef.current) {
+            if (gameState.players.length > 0 || gameState.chatMessages.length > 0) {
+                hasSyncedChatRef.current = true;
+            }
+            prevMsgCount.current = gameState.chatMessages.length;
+            return;
+        }
         if (gameState.chatMessages.length > prevMsgCount.current) {
             const lastMsg = gameState.chatMessages[gameState.chatMessages.length - 1];
             if (lastMsg?.isCorrect) {
@@ -328,7 +336,7 @@ const GameRoom = () => {
             }
         }
         prevMsgCount.current = gameState.chatMessages.length;
-    }, [gameState.chatMessages]);
+    }, [gameState.chatMessages, gameState.players.length]);
 
     const currentMatchKey = useMemo(() => {
         const msgs = gameState.chatMessages;

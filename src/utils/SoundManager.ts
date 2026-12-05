@@ -44,6 +44,8 @@ export class SoundManager {
     private masterInput: AudioNode | null = null;
     private muted: boolean = false;
     private sfxVolume: number = 0.28;
+    private hasUserGesture: boolean = false;
+    private detachUnlockListeners: (() => void) | null = null;
 
     constructor(private readonly createAudioContext?: () => AudioContext | null) {
         try {
@@ -51,10 +53,48 @@ export class SoundManager {
         } catch {
             this.muted = false;
         }
+        this.attachUnlockListeners();
+    }
+
+    private canActivateAudio(): boolean {
+        if (this.createAudioContext || this.hasUserGesture) return true;
+        if (typeof navigator !== 'undefined') {
+            const activation = (navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } }).userActivation;
+            if (activation !== undefined) {
+                return Boolean(activation.hasBeenActive);
+            }
+        }
+        return true;
+    }
+
+    private attachUnlockListeners(): void {
+        if (this.createAudioContext) return;
+        if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+
+        const cleanup = () => {
+            window.removeEventListener('pointerdown', handleGesture, true);
+            window.removeEventListener('keydown', handleGesture, true);
+            this.detachUnlockListeners = null;
+        };
+        this.detachUnlockListeners = cleanup;
+
+        const handleGesture = () => {
+            this.hasUserGesture = true;
+            if (!this.muted) {
+                const audio = this.ensureOutput();
+                if (audio?.ctx.state === 'running') {
+                    cleanup();
+                }
+            }
+        };
+
+        window.addEventListener('pointerdown', handleGesture, { passive: true, capture: true });
+        window.addEventListener('keydown', handleGesture, { passive: true, capture: true });
     }
 
     private ensureOutput(): { ctx: AudioContext; destination: AudioNode } | null {
         if (this.muted || typeof window === 'undefined') return null;
+        if (!this.canActivateAudio()) return null;
 
         try {
             if (!this.ctx) {
@@ -93,9 +133,18 @@ export class SoundManager {
                 }
             }
             if (this.ctx && this.ctx.state === 'suspended') {
-                void this.ctx.resume().catch(() => {
-                    // Ignore autoplay-policy errors before user gesture
-                });
+                void this.ctx
+                    .resume()
+                    .then(() => {
+                        if (this.ctx?.state === 'running') {
+                            this.detachUnlockListeners?.();
+                        }
+                    })
+                    .catch(() => {
+                        // Ignore autoplay-policy errors before user gesture
+                    });
+            } else if (this.ctx?.state === 'running') {
+                this.detachUnlockListeners?.();
             }
         } catch {
             return null;
@@ -165,6 +214,10 @@ export class SoundManager {
             localStorage.setItem(MUTE_STORAGE_KEY, muted ? '1' : '0');
         } catch {
             // Ignore storage errors
+        }
+        if (!muted) {
+            this.hasUserGesture = true;
+            this.ensureOutput();
         }
     }
 

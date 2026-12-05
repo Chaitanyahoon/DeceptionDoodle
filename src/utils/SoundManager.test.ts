@@ -83,4 +83,49 @@ describe('SoundManager', () => {
         sfx.playTick(1);
         expect(createdOscillators.length).toBeGreaterThanOrEqual(8);
     });
+
+    test('waits for user activation in browser contexts until gesture unlock', () => {
+        let resumeCalls = 0;
+        let instances = 0;
+        const listeners: Record<string, Array<() => void>> = {};
+        const { mockCtx } = createFakeAudioContext();
+        (mockCtx as unknown as { state: string }).state = 'suspended';
+        mockCtx.resume = async () => {
+            resumeCalls += 1;
+            (mockCtx as unknown as { state: string }).state = 'running';
+        };
+
+        (globalThis as unknown as { window?: unknown }).window = {
+            AudioContext: function MockAudioContext() {
+                instances += 1;
+                return mockCtx;
+            },
+            addEventListener: (event: string, cb: () => void) => {
+                listeners[event] = listeners[event] || [];
+                listeners[event].push(cb);
+            },
+            removeEventListener: () => {}
+        } as unknown as Window;
+
+        const origNavigator = globalThis.navigator;
+        Object.defineProperty(globalThis, 'navigator', {
+            value: { userActivation: { hasBeenActive: false } },
+            configurable: true
+        });
+
+        try {
+            const sfx = new SoundManager();
+            sfx.playWordPrompt();
+            expect(instances).toBe(0);
+
+            listeners.pointerdown?.forEach(fn => fn());
+            expect(instances).toBe(1);
+            expect(resumeCalls).toBe(1);
+        } finally {
+            Object.defineProperty(globalThis, 'navigator', {
+                value: origNavigator,
+                configurable: true
+            });
+        }
+    });
 });
