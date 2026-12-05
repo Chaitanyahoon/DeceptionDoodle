@@ -60,9 +60,16 @@ const PlayerList = ({ players, spectators = [], currentDrawerId, myId }: PlayerL
 
                             {/* Info */}
                             <div className="flex-1 min-w-0">
-                                <span className={`block text-sm font-bold truncate ${isMe ? 'text-indigo-600 dark:text-sky-300' : 'text-black dark:text-slate-100'}`}>
-                                    {player.name}{isMe ? ' (You)' : ''}
-                                </span>
+                                <div className="flex items-center gap-1 min-w-0">
+                                    <span className={`text-sm font-bold truncate ${isMe ? 'text-indigo-600 dark:text-sky-300' : 'text-black dark:text-slate-100'}`}>
+                                        {player.name}
+                                    </span>
+                                    {isMe && (
+                                        <span className="shrink-0 text-[10px] font-black px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-sky-900/70 text-indigo-700 dark:text-sky-300 border border-indigo-300 dark:border-sky-600 leading-none">
+                                            You
+                                        </span>
+                                    )}
+                                </div>
                                 <div className="flex items-center gap-1.5 min-w-0">
                                     <span className="text-xs text-gray-600 dark:text-slate-300 font-mono font-bold whitespace-nowrap shrink-0">
                                         {player.score} pts

@@ -47,32 +47,55 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
     return (
         <div className="flex flex-col h-full overflow-hidden bg-transparent">
             {/* Messages Area */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-2 relative" role="log" aria-live="polite">
-                {messages.map((msg) => (
-                    <div
-                        key={msg.id}
-                        className={`text-sm break-words ${msg.type === 'SYSTEM'
-                            ? 'text-green-700 dark:text-emerald-300 font-bold text-center py-1 bg-green-50 dark:bg-emerald-950/60 rounded-lg my-1 border-2 border-green-200 dark:border-emerald-700'
-                            : msg.type === 'GUESS' && msg.isCorrect
-                                ? 'text-green-600 dark:text-emerald-400 font-bold'
-                                : 'text-black dark:text-slate-100'
+            <div className="flex-1 overflow-y-auto p-4 space-y-1.5 relative" role="log" aria-live="polite">
+                {messages.map((msg) => {
+                    const isSystemOutcome =
+                        msg.type === 'SYSTEM' &&
+                        (msg.text.includes('guessed the word') ||
+                            msg.text.includes('caught') ||
+                            msg.text.includes('escaped') ||
+                            msg.text.startsWith('Game Started!'));
+
+                    return (
+                        <div
+                            key={msg.id}
+                            className={`text-sm break-words ${
+                                msg.type === 'SYSTEM'
+                                    ? isSystemOutcome
+                                        ? 'text-xs font-extrabold text-center py-1 px-2.5 my-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700'
+                                        : 'text-xs font-bold text-center py-1 text-gray-500 dark:text-slate-400 border-b border-dashed border-gray-200/80 dark:border-slate-700/70'
+                                    : msg.type === 'GUESS' && msg.isCorrect
+                                      ? 'text-green-600 dark:text-emerald-400 font-bold'
+                                      : 'text-black dark:text-slate-100'
                             }`}
-                    >
-                        {msg.type === 'SYSTEM' ? (
-                            <span>{msg.text}</span>
-                        ) : (
-                            <>
-                                <span className={`${msg.playerId === myPlayerId ? 'text-purple-600 dark:text-sky-400' : 'text-gray-600 dark:text-slate-400'
-                                    } font-black mr-2`}>
-                                    {msg.playerName}:
-                                </span>
-                                <span className={msg.isCorrect ? 'text-green-600 dark:text-emerald-400 font-bold' : 'text-gray-900 dark:text-slate-100 font-medium'}>
-                                    {msg.text}
-                                </span>
-                            </>
-                        )}
-                    </div>
-                ))}
+                        >
+                            {msg.type === 'SYSTEM' ? (
+                                <span>{msg.text}</span>
+                            ) : (
+                                <>
+                                    <span
+                                        className={`${
+                                            msg.playerId === myPlayerId
+                                                ? 'text-purple-600 dark:text-sky-400'
+                                                : 'text-gray-600 dark:text-slate-400'
+                                        } font-black mr-2`}
+                                    >
+                                        {msg.playerName}:
+                                    </span>
+                                    <span
+                                        className={
+                                            msg.isCorrect
+                                                ? 'text-green-600 dark:text-emerald-400 font-bold'
+                                                : 'text-gray-900 dark:text-slate-100 font-medium'
+                                        }
+                                    >
+                                        {msg.text}
+                                    </span>
+                                </>
+                            )}
+                        </div>
+                    );
+                })}
                 <div ref={messagesEndRef} />
             </div>
 
@@ -118,8 +141,8 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                                 aria-label={`Typed ${typedLength} of ${targetLength} characters`}
                                 className={`absolute right-2 px-1.5 py-0.5 rounded-md border font-mono font-black text-[11px] pointer-events-none ${
                                     typedLength === targetLength
-                                        ? 'bg-emerald-100 border-emerald-500 text-emerald-800'
-                                        : 'bg-slate-100 border-gray-300 text-gray-600'
+                                        ? 'bg-emerald-100 dark:bg-emerald-900/70 border-emerald-500 text-emerald-800 dark:text-emerald-200'
+                                        : 'bg-slate-100 dark:bg-slate-700 border-gray-300 dark:border-slate-500 text-gray-600 dark:text-slate-200'
                                 }`}
                             >
                                 {typedLength}/{targetLength}

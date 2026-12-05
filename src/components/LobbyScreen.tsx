@@ -111,6 +111,15 @@ const LobbyScreen = () => {
         localStorage.setItem(GAME_SETTINGS_KEY, JSON.stringify(settings));
     }, [settings]);
 
+    useEffect(() => {
+        if (!showSettings) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setShowSettings(false);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [showSettings]);
+
     const handleCreateClick = () => {
         if (!name.trim()) return;
         setShowSettings(true);
@@ -190,6 +199,9 @@ const LobbyScreen = () => {
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
                         transition={{ duration: 0.16 }}
+                        onClick={(e) => {
+                            if (e.target === e.currentTarget) setShowSettings(false);
+                        }}
                         className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-sm p-4"
                     >
                         <motion.div
