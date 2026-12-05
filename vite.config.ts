@@ -6,6 +6,7 @@ import tailwindcss from 'tailwindcss'
 import autoprefixer from 'autoprefixer'
 import wordsHandler from './api/words'
 import iceServersHandler from './api/ice-servers'
+import roomsHandler from './api/rooms'
 
 const resolveSiteOrigin = (): string => {
   const raw =
@@ -77,6 +78,10 @@ const localApiPlugin = (): Plugin => ({
       }
       if (reqPath === '/api/ice-servers') {
         await iceServersHandler(req, res);
+        return;
+      }
+      if (reqPath === '/api/rooms') {
+        await roomsHandler(req, res);
         return;
       }
       next();

@@ -1137,7 +1137,8 @@ export const useGameHost = (
                     ...prev.settings,
                     ...nextSettings,
                     rounds,
-                    drawTime
+                    drawTime,
+                    isPublic: nextSettings.isPublic ?? prev.settings.isPublic ?? false
                 }
             };
         });

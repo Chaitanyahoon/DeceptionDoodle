@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { usePeer } from '../network/PeerContext';
-import { Play, Users, ArrowRight, Zap, Eye, EyeOff } from 'lucide-react';
+import { Play, Users, ArrowRight, Zap, Eye, EyeOff, Globe, Lock, RefreshCw } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { AVATARS } from '../data/avatars';
 import { WORD_CATEGORIES, type WordCategory } from '../data/words';
@@ -11,6 +11,11 @@ import type { GameSettings } from '../network/types';
 import { peerManager } from '../network/PeerManager';
 import { useToast } from '../hooks/useToast';
 import { sanitizeName } from '../utils/validation';
+import {
+    fetchPublicRooms,
+    pickQuickPlayRoom,
+    type PublicRoomListing
+} from '../utils/publicRooms';
 
 const PLAYER_NAME_KEY = 'deception-doodle-player-name';
 const PLAYER_AVATAR_KEY = 'deception-doodle-player-avatar';
@@ -30,6 +35,10 @@ const LobbyScreen = () => {
     const navigate = useNavigate();
     const { initialize } = usePeer();
     const [isCreating, setIsCreating] = useState(false);
+    const [publicRooms, setPublicRooms] = useState<PublicRoomListing[]>([]);
+    const [isLoadingRooms, setIsLoadingRooms] = useState(false);
+    const [joiningRoomId, setJoiningRoomId] = useState<string | null>(null);
+    const nameInputRef = useRef<HTMLInputElement>(null);
     const [hideRoomCode, setHideRoomCode] = useState<boolean>(() => {
         try {
             return localStorage.getItem(STREAMER_MODE_KEY) === 'true';
@@ -53,11 +62,31 @@ const LobbyScreen = () => {
             const category: WordCategory = WORD_CATEGORIES.includes(parsed?.category as WordCategory)
                 ? (parsed?.category as WordCategory)
                 : 'Mix';
-            return { rounds, drawTime, gameMode, difficulty, category };
+            return { rounds, drawTime, gameMode, difficulty, category, isPublic: false };
         } catch {
-            return { rounds: 3, drawTime: 60, gameMode: 'CLASSIC', difficulty: 'mix', category: 'Mix' };
+            return { rounds: 3, drawTime: 60, gameMode: 'CLASSIC', difficulty: 'mix', category: 'Mix', isPublic: false };
         }
     });
+
+    const loadPublicRooms = useCallback(async (quiet = false) => {
+        if (!quiet) setIsLoadingRooms(true);
+        try {
+            const { rooms } = await fetchPublicRooms();
+            setPublicRooms(rooms);
+        } finally {
+            if (!quiet) setIsLoadingRooms(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        void loadPublicRooms(true);
+        const interval = setInterval(() => {
+            if (typeof document === 'undefined' || !document.hidden) {
+                void loadPublicRooms(true);
+            }
+        }, 15000);
+        return () => clearInterval(interval);
+    }, [loadPublicRooms]);
 
     useEffect(() => {
         localStorage.setItem(PLAYER_NAME_KEY, name);
@@ -116,8 +145,37 @@ const LobbyScreen = () => {
         }
     };
 
+    const joinPublicRoom = async (room: PublicRoomListing) => {
+        const cleanName = sanitizeName(name);
+        if (!cleanName) {
+            showToast('Enter your name first to join!', 'error');
+            nameInputRef.current?.focus();
+            return;
+        }
+        setJoiningRoomId(room.roomId);
+        try {
+            const useCloud = Boolean(room.sigCloud);
+            await initialize(useCloud ? { forceCloudSignaling: true } : undefined);
+            const search = useCloud || peerManager.isUsingFallbackSignaling() ? '?sig=cloud' : '';
+            navigate(`/room/${room.roomId}${search}`, { state: { playerName: cleanName, avatarId: selectedAvatar } });
+        } catch (err) {
+            console.error('Failed to join public room', err);
+            showToast('Could not connect to room. Please refresh list.', 'error');
+            setJoiningRoomId(null);
+        }
+    };
+
+    const handleQuickPlay = () => {
+        const best = pickQuickPlayRoom(publicRooms);
+        if (!best) {
+            showToast('No public rooms available right now.', 'info');
+            return;
+        }
+        void joinPublicRoom(best);
+    };
+
     return (
-        <div className="flex flex-col items-center justify-center min-h-[100dvh] px-4 py-4 sm:py-6 relative z-10">
+        <div className="min-h-[100dvh] lg:h-[100dvh] lg:overflow-hidden flex flex-col items-center justify-center px-3 sm:px-6 py-2.5 sm:py-4 relative z-10">
             {/* Settings Modal */}
             {showSettings && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
@@ -295,6 +353,38 @@ const LobbyScreen = () => {
                                     </div>
                                 </div>
                             </div>
+
+                            <div className="space-y-1">
+                                <label className="text-xs text-gray-600 font-black uppercase tracking-wider">Visibility</label>
+                                <div className="grid grid-cols-2 gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => updateSettings({ isPublic: false })}
+                                        aria-pressed={!settings.isPublic}
+                                        className={`py-1.5 px-2.5 rounded-xl font-black border-[2.5px] flex items-center justify-center gap-1.5 text-xs ${
+                                            !settings.isPublic
+                                                ? 'bg-primary border-black text-black shadow-cartoon-sm'
+                                                : 'bg-white border-black text-gray-600 hover:bg-gray-50'
+                                        }`}
+                                    >
+                                        <Lock className="w-3.5 h-3.5" />
+                                        Private
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => updateSettings({ isPublic: true })}
+                                        aria-pressed={Boolean(settings.isPublic)}
+                                        className={`py-1.5 px-2.5 rounded-xl font-black border-[2.5px] flex items-center justify-center gap-1.5 text-xs ${
+                                            settings.isPublic
+                                                ? 'bg-green-300 border-black text-black shadow-cartoon-sm'
+                                                : 'bg-white border-black text-gray-600 hover:bg-gray-50'
+                                        }`}
+                                    >
+                                        <Globe className="w-3.5 h-3.5" />
+                                        Public Lobby
+                                    </button>
+                                </div>
+                            </div>
                         </div>
 
                         <div className="flex gap-3 pt-1">
@@ -318,82 +408,171 @@ const LobbyScreen = () => {
                 </div>
             )}
 
-            <div className="w-full max-w-md space-y-4">
-                <BrandLogo size="lg" />
+            <div className="w-full max-w-4xl flex flex-col items-center gap-2.5 sm:gap-3">
+                <BrandLogo size="hero" />
 
-                <div className="card-cartoon p-5 sm:p-6">
-                    <form onSubmit={handleJoinRoom} className="space-y-4">
-                        <AvatarSelector
-                            currentAvatarId={selectedAvatar}
-                            onSelect={setSelectedAvatar}
-                        />
-
-                        <div className="space-y-2.5">
-                            <div className="relative">
-                                <Users className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                <input
-                                    type="text"
-                                    value={name}
-                                    onChange={(e) => setName(e.target.value)}
-                                    placeholder="Your Name"
-                                    maxLength={20}
-                                    className="w-full input-cartoon pl-12 py-3"
-                                    required
-                                />
-                            </div>
-                            <div className="relative">
-                                <Zap className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                <input
-                                    type={hideRoomCode ? 'password' : 'text'}
-                                    value={joinId}
-                                    onChange={(e) => setJoinId(e.target.value.toUpperCase())}
-                                    placeholder="Room Code (to join)"
-                                    maxLength={12}
-                                    className="w-full input-cartoon pl-12 pr-12 py-3 font-mono uppercase tracking-wider"
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setHideRoomCode(prev => {
-                                            const next = !prev;
-                                            try {
-                                                localStorage.setItem(STREAMER_MODE_KEY, String(next));
-                                            } catch {
-                                                // Ignore storage errors
-                                            }
-                                            return next;
-                                        });
-                                    }}
-                                    aria-pressed={hideRoomCode}
-                                    aria-label={hideRoomCode ? 'Show room code' : 'Hide room code (Streamer Mode)'}
-                                    title={hideRoomCode ? 'Show room code' : 'Hide room code (Streamer Mode)'}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-gray-500 hover:text-black hover:bg-gray-100"
-                                >
-                                    {hideRoomCode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                                </button>
-                            </div>
+                <div className="w-full card-cartoon p-4 sm:p-5 lg:p-6">
+                    <div className="grid grid-cols-1 md:grid-cols-[0.95fr_1.05fr] gap-4 lg:gap-6 items-start">
+                        <div className="w-full min-w-0">
+                            <AvatarSelector
+                                currentAvatarId={selectedAvatar}
+                                onSelect={setSelectedAvatar}
+                            />
                         </div>
 
-                        <div className="grid grid-cols-2 gap-3 pt-0.5">
-                            <button
-                                type="button"
-                                onClick={handleCreateClick}
-                                disabled={isCreating || !name.trim()}
-                                className="flex items-center justify-center gap-2 py-3.5 px-4 btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                <Play className="w-4 h-4 fill-current" />
-                                <span className="font-black text-sm tracking-wide">Create</span>
-                            </button>
-                            <button
-                                type="submit"
-                                disabled={!name.trim() || !joinId.trim()}
-                                className="flex items-center justify-center gap-2 py-3.5 px-4 btn-secondary disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                <span className="font-black text-sm tracking-wide">Join</span>
-                                <ArrowRight className="w-4 h-4" />
-                            </button>
+                        <div className="w-full min-w-0 flex flex-col gap-3">
+                            <form onSubmit={handleJoinRoom} className="space-y-2.5">
+                                <div className="relative">
+                                    <Users className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                                    <input
+                                        ref={nameInputRef}
+                                        type="text"
+                                        value={name}
+                                        onChange={(e) => setName(e.target.value)}
+                                        placeholder="Your Name"
+                                        maxLength={20}
+                                        className="w-full input-cartoon pl-10 pr-3 py-2.5 sm:py-3 text-sm sm:text-base"
+                                        required
+                                    />
+                                </div>
+                                <div className="relative">
+                                    <Zap className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                                    <input
+                                        type={hideRoomCode ? 'password' : 'text'}
+                                        value={joinId}
+                                        onChange={(e) => setJoinId(e.target.value.toUpperCase())}
+                                        placeholder="Room Code (to join)"
+                                        maxLength={12}
+                                        className="w-full input-cartoon pl-10 pr-11 py-2.5 sm:py-3 text-sm sm:text-base font-mono uppercase tracking-wider"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setHideRoomCode(prev => {
+                                                const next = !prev;
+                                                try {
+                                                    localStorage.setItem(STREAMER_MODE_KEY, String(next));
+                                                } catch {
+                                                    // Ignore storage errors
+                                                }
+                                                return next;
+                                            });
+                                        }}
+                                        aria-pressed={hideRoomCode}
+                                        aria-label={hideRoomCode ? 'Show room code' : 'Hide room code (Streamer Mode)'}
+                                        title={hideRoomCode ? 'Show room code' : 'Hide room code (Streamer Mode)'}
+                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-gray-500 hover:text-black hover:bg-gray-100"
+                                    >
+                                        {hideRoomCode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                    </button>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2.5 pt-0.5">
+                                    <button
+                                        type="button"
+                                        onClick={handleCreateClick}
+                                        disabled={isCreating || !name.trim()}
+                                        className="flex items-center justify-center gap-2 py-2.5 sm:py-3 px-4 btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        <Play className="w-4 h-4 fill-current" />
+                                        <span className="font-black text-sm tracking-wide">Create</span>
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        disabled={!name.trim() || !joinId.trim()}
+                                        className="flex items-center justify-center gap-2 py-2.5 sm:py-3 px-4 btn-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        <span className="font-black text-sm tracking-wide">Join</span>
+                                        <ArrowRight className="w-4 h-4" />
+                                    </button>
+                                </div>
+                            </form>
+
+                            {/* Compact Public Rooms & Quick Play */}
+                            <div className="pt-2.5 border-t-2 border-dashed border-gray-200 space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-1.5 min-w-0">
+                                        <Globe className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                                        <span className="text-xs font-black uppercase tracking-wider text-gray-700 truncate">
+                                            Public Rooms ({publicRooms.length})
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                        <button
+                                            type="button"
+                                            onClick={() => void loadPublicRooms(false)}
+                                            aria-label="Refresh public rooms"
+                                            title="Refresh public rooms"
+                                            className="p-1.5 rounded-lg border-2 border-black bg-white hover:bg-gray-50"
+                                        >
+                                            <RefreshCw className={`w-3.5 h-3.5 text-black ${isLoadingRooms ? 'animate-spin' : ''}`} />
+                                        </button>
+                                        {publicRooms.length > 0 && (
+                                            <button
+                                                type="button"
+                                                onClick={handleQuickPlay}
+                                                disabled={joiningRoomId !== null}
+                                                className="px-2.5 py-1 rounded-lg border-2 border-black bg-primary hover:brightness-105 text-black font-black text-xs shadow-cartoon-sm disabled:opacity-50"
+                                            >
+                                                Quick Play
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="max-h-[112px] sm:max-h-[130px] overflow-y-auto space-y-1.5 pr-0.5">
+                                    {publicRooms.length === 0 ? (
+                                        <p className="text-xs font-bold text-gray-500 text-center py-2 bg-slate-50 rounded-xl border-2 border-dashed border-gray-200">
+                                            No public rooms open right now — create one with Public Lobby!
+                                        </p>
+                                    ) : (
+                                        publicRooms.map(room => {
+                                            const isInLobby = room.currentState === 'LOBBY' && room.playerCount < room.maxPlayers;
+                                            return (
+                                                <div
+                                                    key={room.roomId}
+                                                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border-2 border-black bg-paper text-left"
+                                                >
+                                                    <div className="min-w-0 flex-1">
+                                                        <div className="flex items-center gap-1.5">
+                                                            <span className="text-xs font-black text-black truncate">
+                                                                {room.hostName}
+                                                            </span>
+                                                            <span
+                                                                className={`text-[10px] font-black px-1.5 py-0.5 rounded border border-black shrink-0 ${
+                                                                    room.gameMode === 'FAKE_ARTIST' ? 'bg-red-100 text-red-900' : 'bg-green-100 text-green-900'
+                                                                }`}
+                                                            >
+                                                                {room.gameMode === 'FAKE_ARTIST' ? 'Fake Artist' : 'Classic'}
+                                                            </span>
+                                                        </div>
+                                                        <p className="text-[11px] font-bold text-gray-600 truncate">
+                                                            {room.playerCount}/{room.maxPlayers} players ·{' '}
+                                                            {room.currentState === 'LOBBY'
+                                                                ? 'In Lobby'
+                                                                : `Round ${room.round}/${room.totalRounds} · Live`}
+                                                        </p>
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        disabled={joiningRoomId !== null}
+                                                        onClick={() => void joinPublicRoom(room)}
+                                                        className={`px-3 py-1 rounded-lg border-2 border-black font-black text-xs shrink-0 shadow-cartoon-sm disabled:opacity-50 ${
+                                                            isInLobby
+                                                                ? 'bg-primary text-black hover:brightness-105'
+                                                                : 'bg-blue-100 text-black hover:bg-blue-200'
+                                                        }`}
+                                                    >
+                                                        {joiningRoomId === room.roomId ? '...' : isInLobby ? 'Join' : 'Watch'}
+                                                    </button>
+                                                </div>
+                                            );
+                                        })
+                                    )}
+                                </div>
+                            </div>
                         </div>
-                    </form>
+                    </div>
                 </div>
             </div>
         </div>

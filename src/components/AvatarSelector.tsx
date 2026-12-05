@@ -180,7 +180,7 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSele
             aria-label="Avatar selector"
             tabIndex={0}
             onKeyDown={handleKey}
-            className="flex flex-col items-center gap-3 bg-white p-3.5 sm:p-4 rounded-3xl border-[3px] border-black shadow-[4px_4px_0px_#000] focus:outline-none focus:ring-4 focus:ring-yellow-200 w-full"
+            className="flex flex-col items-center gap-2.5 bg-white p-3 sm:p-3.5 rounded-3xl border-[3px] border-black shadow-[4px_4px_0px_#000] focus:outline-none focus:ring-4 focus:ring-yellow-200 w-full"
         >
             <div className="flex items-center justify-between w-full px-1">
                 <h3 className="font-black uppercase tracking-wider text-xs text-gray-500">Character</h3>
@@ -210,9 +210,9 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSele
                     <ChevronLeft className="w-5 h-5" />
                 </button>
 
-                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-[3px] border-black flex items-center justify-center relative overflow-hidden bg-slate-50 shadow-cartoon-sm">
+                <div className="w-[72px] h-[72px] sm:w-20 sm:h-20 rounded-2xl border-[3px] border-black flex items-center justify-center relative overflow-hidden bg-slate-50 shadow-cartoon-sm">
                     <div className="absolute inset-0 opacity-25" style={{ backgroundColor: colorHex }} />
-                    <div className="w-16 h-16 sm:w-20 sm:h-20 z-10 flex items-center justify-center">
+                    <div className="w-14 h-14 sm:w-16 sm:h-16 z-10 flex items-center justify-center">
                         {mode === 'preset' ? getAvatarById(currentAvatarId).component : <DoodleAvatar traits={traits} />}
                     </div>
                 </div>
@@ -305,7 +305,7 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSele
                                 ))}
                             </div>
 
-                            <div className="flex flex-wrap justify-center gap-1.5 max-h-24 overflow-y-auto py-0.5 px-1">
+                            <div className="flex flex-wrap justify-center gap-1.5 max-h-20 overflow-y-auto py-0.5 px-1">
                                 {visibleCategoryItems.map(item => {
                                     const compatible =
                                         activeCategoryConfig.field !== 'eyes' ||

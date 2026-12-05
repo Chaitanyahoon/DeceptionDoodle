@@ -78,6 +78,7 @@ export interface GameSettings {
     gameMode?: GameMode;
     category?: WordCategory;
     difficulty?: WordDifficulty;
+    isPublic?: boolean;
 }
 
 

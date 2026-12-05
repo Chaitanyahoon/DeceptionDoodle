@@ -8,7 +8,7 @@ import GameCanvas from './GameCanvas';
 import type { CanvasRef, DrawingTool, GameSettings, StrokeAction } from '../network/types';
 import ResultsView from './ResultsView';
 import VotingPanel from './VotingPanel';
-import { Clock, Copy, Volume2, VolumeX, LogOut, Send, Check, Vote, Eye, EyeOff } from 'lucide-react';
+import { Clock, Copy, Volume2, VolumeX, LogOut, Send, Check, Vote, Eye, EyeOff, Globe, Lock } from 'lucide-react';
 // import { motion, AnimatePresence } from 'framer-motion';
 
 import DrawingToolbar from './DrawingToolbar';
@@ -26,6 +26,7 @@ import MobileTabs from './MobileTabs';
 import OnboardingTooltip from './OnboardingTooltip';
 import { useToast } from '../hooks/useToast';
 import { maskRoomCode, type RoundArtwork } from '../utils/shareCard';
+import { getHostPublishToken, publishPublicRoom, unpublishPublicRoom } from '../utils/publicRooms';
 
 // Session storage keys
 const ROOM_SESSION_KEY = 'deception-doodle-room-session';
@@ -156,6 +157,9 @@ const GameRoom = () => {
     }, []);
 
     const leaveGame = () => {
+        if (isHost && roomId && gameState.settings.isPublic) {
+            void unpublishPublicRoom(roomId, getHostPublishToken(roomId), true);
+        }
         sessionStorage.removeItem(ROOM_SESSION_KEY);
         sessionStorage.removeItem(ROOM_STATE_KEY);
 
@@ -202,9 +206,68 @@ const GameRoom = () => {
     // Client Logic
     const clientLogic = useGameClient(roomId, playerName, avatarId, isHost, handleRemoteStroke);
 
-    // Unified State
+    // Unified State (declared before Public Room heartbeat effects reference gameState)
     const gameState = isHost ? hostLogic.gameState : clientLogic.gameState;
     const connectionStatus = isHost ? 'connected' : clientLogic.connectionStatus; // ConnectionStatus type
+
+    const isPublicRoom = Boolean(gameState.settings.isPublic);
+    const activePlayerCount = Math.max(1, gameState.players.filter(p => p.isConnected !== false).length);
+    const activeSpectatorCount = (gameState.spectators || []).filter(s => s.isConnected !== false).length;
+
+    // Publish and heartbeat room metadata cleanly while host has Public visibility enabled
+    useEffect(() => {
+        if (!isHost || !isInitialized || !roomId || !isPublicRoom || gameState.currentState === 'RESULTS') {
+            return;
+        }
+        const hostToken = getHostPublishToken(roomId);
+        const syncNow = () => {
+            void publishPublicRoom({
+                roomId,
+                hostToken,
+                hostName: playerName,
+                gameMode: gameState.gameMode,
+                category: gameState.settings.category || 'Mix',
+                playerCount: activePlayerCount,
+                maxPlayers: 16,
+                spectatorCount: activeSpectatorCount,
+                currentState: gameState.currentState === 'LOBBY' ? 'LOBBY' : 'PLAYING',
+                round: gameState.round || 1,
+                totalRounds: gameState.settings.rounds || 3,
+                sigCloud: peerManager.isUsingFallbackSignaling()
+            });
+        };
+
+        syncNow();
+        const heartbeat = setInterval(syncNow, 25000);
+        const handlePageHide = () => {
+            void unpublishPublicRoom(roomId, hostToken, true);
+        };
+        window.addEventListener('pagehide', handlePageHide);
+
+        return () => {
+            clearInterval(heartbeat);
+            window.removeEventListener('pagehide', handlePageHide);
+        };
+    }, [
+        isHost,
+        isInitialized,
+        roomId,
+        isPublicRoom,
+        playerName,
+        gameState.gameMode,
+        gameState.settings.category,
+        gameState.settings.rounds,
+        gameState.currentState,
+        gameState.round,
+        activePlayerCount,
+        activeSpectatorCount
+    ]);
+
+    useEffect(() => {
+        if (isHost && isInitialized && roomId && (!isPublicRoom || gameState.currentState === 'RESULTS')) {
+            void unpublishPublicRoom(roomId, getHostPublishToken(roomId));
+        }
+    }, [isHost, isInitialized, roomId, isPublicRoom, gameState.currentState]);
 
     // Refs for stable handlers and to avoid calling setState directly inside effects
     const gameStateRef = useRef(gameState);
@@ -742,6 +805,30 @@ const GameRoom = () => {
                                                     <span>{hasCopied ? 'COPIED!' : 'COPY JOIN LINK'}</span>
                                                     {!hasCopied && <Copy className="w-4 h-4" />}
                                                 </button>
+                                                {isHost && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => hostLogic.updateSettings({ isPublic: !isPublicRoom })}
+                                                        aria-pressed={isPublicRoom}
+                                                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border-2 border-black text-[11px] font-black transition-colors ${
+                                                            isPublicRoom
+                                                                ? 'bg-green-200 text-green-950'
+                                                                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                                                        }`}
+                                                    >
+                                                        {isPublicRoom ? (
+                                                            <>
+                                                                <Globe className="w-3 h-3" />
+                                                                Public · Listed in Lobby
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <Lock className="w-3 h-3" />
+                                                                Private · Invite Only
+                                                            </>
+                                                        )}
+                                                    </button>
+                                                )}
                                             </div>
                                         </div>
 
