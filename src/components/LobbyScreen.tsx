@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { usePeer } from '../network/PeerContext';
-import { Play, Users, ArrowRight, Zap } from 'lucide-react';
+import { Play, Users, ArrowRight, Zap, Eye, EyeOff } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { AVATARS } from '../data/avatars';
 import { WORD_CATEGORIES, type WordCategory } from '../data/words';
@@ -15,6 +15,7 @@ import { sanitizeName } from '../utils/validation';
 const PLAYER_NAME_KEY = 'deception-doodle-player-name';
 const PLAYER_AVATAR_KEY = 'deception-doodle-player-avatar';
 const GAME_SETTINGS_KEY = 'deception-doodle-game-settings';
+const STREAMER_MODE_KEY = 'deception-doodle-streamer-mode';
 
 const LobbyScreen = () => {
     const location = useLocation();
@@ -29,6 +30,13 @@ const LobbyScreen = () => {
     const navigate = useNavigate();
     const { initialize } = usePeer();
     const [isCreating, setIsCreating] = useState(false);
+    const [hideRoomCode, setHideRoomCode] = useState<boolean>(() => {
+        try {
+            return localStorage.getItem(STREAMER_MODE_KEY) === 'true';
+        } catch {
+            return false;
+        }
+    });
 
     const [showSettings, setShowSettings] = useState(false);
     const [settings, setSettings] = useState<GameSettings>(() => {
@@ -336,13 +344,33 @@ const LobbyScreen = () => {
                             <div className="relative">
                                 <Zap className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                                 <input
-                                    type="text"
+                                    type={hideRoomCode ? 'password' : 'text'}
                                     value={joinId}
                                     onChange={(e) => setJoinId(e.target.value.toUpperCase())}
                                     placeholder="Room Code (to join)"
                                     maxLength={12}
-                                    className="w-full input-cartoon pl-12 py-3 font-mono uppercase tracking-wider"
+                                    className="w-full input-cartoon pl-12 pr-12 py-3 font-mono uppercase tracking-wider"
                                 />
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setHideRoomCode(prev => {
+                                            const next = !prev;
+                                            try {
+                                                localStorage.setItem(STREAMER_MODE_KEY, String(next));
+                                            } catch {
+                                                // Ignore storage errors
+                                            }
+                                            return next;
+                                        });
+                                    }}
+                                    aria-pressed={hideRoomCode}
+                                    aria-label={hideRoomCode ? 'Show room code' : 'Hide room code (Streamer Mode)'}
+                                    title={hideRoomCode ? 'Show room code' : 'Hide room code (Streamer Mode)'}
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-gray-500 hover:text-black hover:bg-gray-100"
+                                >
+                                    {hideRoomCode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                </button>
                             </div>
                         </div>
 

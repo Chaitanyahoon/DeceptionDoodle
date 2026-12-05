@@ -11,6 +11,7 @@ interface GameCanvasProps {
     onStrokeBatch?: (batch: StrokeBatch) => void;
     onStrokeStart?: () => void;
     onPickColor?: (hex: string) => void;
+    onUnmountSnapshot?: (dataUrl: string) => void;
 }
 
 // Internal fixed resolution for coordinate synchronization
@@ -29,7 +30,8 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
     onStroke,
     onStrokeBatch,
     onStrokeStart,
-    onPickColor
+    onPickColor,
+    onUnmountSnapshot
 }, ref) => {
     const isEraser = tool === 'eraser';
     const isFillMode = tool === 'fill';
@@ -51,6 +53,12 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
     const canvasRectRef = useRef<DOMRect | null>(null);
     const syncRafRef = useRef<number | null>(null);
     const cursorRef = useRef<HTMLDivElement>(null);
+    const hasInkRef = useRef(false);
+    const onUnmountSnapshotRef = useRef(onUnmountSnapshot);
+
+    useEffect(() => {
+        onUnmountSnapshotRef.current = onUnmountSnapshot;
+    }, [onUnmountSnapshot]);
 
     // Initialize Offscreen Canvas
     useEffect(() => {
@@ -66,6 +74,18 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
             offCtxRef.current = offCtx;
         }
         offscreenRef.current = offscreen;
+        hasInkRef.current = false;
+
+        return () => {
+            if (hasInkRef.current && onUnmountSnapshotRef.current) {
+                try {
+                    const dataUrl = offscreen.toDataURL('image/png');
+                    if (dataUrl) onUnmountSnapshotRef.current(dataUrl);
+                } catch {
+                    // Ignore canvas export failures during teardown
+                }
+            }
+        };
     }, []);
 
     // Handle Visible Canvas Resize and DPR
@@ -351,6 +371,7 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
         const internalSize = brushSize * (INTERNAL_WIDTH / 1000);
 
         drawLine(offCtx, currentLast.x, currentLast.y, x, y, strokeColor, internalSize);
+        if (!isEraser) hasInkRef.current = true;
         scheduleSyncToVisible();
 
         const stroke: DrawStroke = {
@@ -418,6 +439,7 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
             const internalSize = brushSize * (INTERNAL_WIDTH / 1000);
 
             drawShape(offCtxRef.current, start.x, start.y, end.x, end.y, color, internalSize, tool);
+            hasInkRef.current = true;
             syncToVisible();
 
             if (onStroke) {
@@ -510,6 +532,7 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
         }
 
         offCtx.putImageData(imageData, 0, 0);
+        hasInkRef.current = true;
         syncToVisible();
 
         if (onStroke && emit) {
@@ -527,6 +550,7 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
                 offCtxRef.current.fillStyle = '#ffffff';
                 offCtxRef.current.fillRect(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT);
                 offCtxRef.current.drawImage(img, 0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT);
+                hasInkRef.current = true;
                 syncToVisible();
             };
             img.src = dataUrl;
@@ -541,6 +565,7 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
                 }
                 offCtxRef.current.fillStyle = '#ffffff';
                 offCtxRef.current.fillRect(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT);
+                hasInkRef.current = false;
                 syncToVisible();
             }
         },
@@ -548,9 +573,11 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
             if (stroke.size === 0) floodFill(stroke.x, stroke.y, stroke.color, false);
             else if (stroke.shape && offCtxRef.current) {
                 drawShape(offCtxRef.current, stroke.lastX, stroke.lastY, stroke.x, stroke.y, stroke.color, stroke.size, stroke.shape);
+                hasInkRef.current = true;
                 syncToVisible();
             } else if (offCtxRef.current) {
                 drawLine(offCtxRef.current, stroke.lastX, stroke.lastY, stroke.x, stroke.y, stroke.color, stroke.size);
+                if (!stroke.isEraser) hasInkRef.current = true;
                 syncToVisible();
             }
         },
@@ -559,8 +586,10 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
                 batch.strokes.forEach(s => {
                     if (s.shape) {
                         drawShape(offCtxRef.current!, s.lastX, s.lastY, s.x, s.y, s.color, s.size, s.shape);
+                        hasInkRef.current = true;
                     } else {
                         drawLine(offCtxRef.current!, s.lastX, s.lastY, s.x, s.y, s.color, s.size);
+                        if (!s.isEraser) hasInkRef.current = true;
                     }
                 });
                 syncToVisible();

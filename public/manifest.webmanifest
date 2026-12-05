@@ -1,0 +1,26 @@
+{
+  "name": "Deception Doodle",
+  "short_name": "Deception Doodle",
+  "description": "Free real-time multiplayer drawing and social deduction game. Play Classic Draw & Guess or spot the hidden Fake Artist in your browser.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1E88E5",
+  "theme_color": "#1E88E5",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

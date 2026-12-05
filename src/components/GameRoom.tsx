@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useGameHost } from '../hooks/useGameHost';
 import { useGameClient } from '../hooks/useGameClient';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
@@ -8,7 +8,7 @@ import GameCanvas from './GameCanvas';
 import type { CanvasRef, DrawingTool, GameSettings, StrokeAction } from '../network/types';
 import ResultsView from './ResultsView';
 import VotingPanel from './VotingPanel';
-import { Clock, Copy, Volume2, VolumeX, LogOut, Send, Check, Vote } from 'lucide-react';
+import { Clock, Copy, Volume2, VolumeX, LogOut, Send, Check, Vote, Eye, EyeOff } from 'lucide-react';
 // import { motion, AnimatePresence } from 'framer-motion';
 
 import DrawingToolbar from './DrawingToolbar';
@@ -25,10 +25,12 @@ import AvatarSelector from './AvatarSelector';
 import MobileTabs from './MobileTabs';
 import OnboardingTooltip from './OnboardingTooltip';
 import { useToast } from '../hooks/useToast';
+import { maskRoomCode, type RoundArtwork } from '../utils/shareCard';
 
 // Session storage keys
 const ROOM_SESSION_KEY = 'deception-doodle-room-session';
 const ROOM_STATE_KEY = 'deception-doodle-room-state';
+const STREAMER_MODE_KEY = 'deception-doodle-streamer-mode';
 
 interface RoomSession {
     roomId: string;
@@ -48,6 +50,24 @@ const GameRoom = () => {
         setIsMuted(newMuted);
         soundManager.setMuted(newMuted);
         if (!newMuted) soundManager.playPop();
+    };
+    const [streamerMode, setStreamerMode] = useState<boolean>(() => {
+        try {
+            return localStorage.getItem(STREAMER_MODE_KEY) === 'true';
+        } catch {
+            return false;
+        }
+    });
+    const toggleStreamerMode = () => {
+        setStreamerMode(prev => {
+            const next = !prev;
+            try {
+                localStorage.setItem(STREAMER_MODE_KEY, String(next));
+            } catch {
+                // Ignore storage errors
+            }
+            return next;
+        });
     };
     const { id: roomId } = useParams<{ id: string }>();
     const location = useLocation();
@@ -243,20 +263,98 @@ const GameRoom = () => {
         prevMsgCount.current = gameState.chatMessages.length;
     }, [gameState.chatMessages]);
 
-    // SFX: Phase Transitions (Host + Clients)
+    const currentMatchKey = useMemo(() => {
+        const msgs = gameState.chatMessages;
+        for (let i = msgs.length - 1; i >= 0; i--) {
+            if (msgs[i].type === 'SYSTEM' && msgs[i].text.startsWith('Game Started!')) {
+                return msgs[i].id;
+            }
+        }
+        return 'initial';
+    }, [gameState.chatMessages]);
+
+    const [artworkStore, setArtworkStore] = useState<{ matchKey: string; items: RoundArtwork[] }>({
+        matchKey: 'initial',
+        items: []
+    });
+    const lastCanvasCaptureRef = useRef<{
+        dataUrl: string;
+        round: number;
+        category?: string;
+        mode: GameSettings['gameMode'];
+        drawerName?: string;
+    } | null>(null);
+
+    const handleCanvasUnmountSnapshot = useCallback((dataUrl: string) => {
+        const current = gameStateRef.current;
+        const drawerName =
+            current.gameMode === 'CLASSIC'
+                ? current.players.find(p => p.id === current.currentDrawerId)?.name
+                : undefined;
+        lastCanvasCaptureRef.current = {
+            dataUrl,
+            round: current.round || 1,
+            category: current.category,
+            mode: current.gameMode,
+            drawerName
+        };
+    }, []);
+
+    // SFX & Artwork Finalization on Phase Transitions (Host + Clients)
     const prevPhaseRef = useRef(gameState.currentState);
     useEffect(() => {
-        if (gameState.currentState !== prevPhaseRef.current) {
-            if (gameState.currentState === 'WORD_SELECTION' || gameState.currentState === 'DRAWING') {
+        const prevPhase = prevPhaseRef.current;
+        const nextPhase = gameState.currentState;
+        if (nextPhase !== prevPhase) {
+            if (nextPhase === 'WORD_SELECTION' || nextPhase === 'DRAWING') {
                 soundManager.playTurnStart();
-            } else if (gameState.currentState === 'GUESSING') {
+            } else if (nextPhase === 'GUESSING') {
                 soundManager.playPop();
-            } else if (gameState.currentState === 'RESULTS') {
+            } else if (nextPhase === 'RESULTS') {
                 soundManager.playVictory();
             }
-            prevPhaseRef.current = gameState.currentState;
+
+            const wasDrawingView = prevPhase === 'DRAWING' || prevPhase === 'GUESSING';
+            const isDrawingView = nextPhase === 'DRAWING' || nextPhase === 'GUESSING';
+            if (wasDrawingView && !isDrawingView && lastCanvasCaptureRef.current) {
+                const captured = lastCanvasCaptureRef.current;
+                lastCanvasCaptureRef.current = null;
+                const word = gameState.prompt || gameState.wordToGuess || 'Secret Doodle';
+                const fakeArtistName =
+                    gameState.gameMode === 'FAKE_ARTIST'
+                        ? gameState.players.find(p => p.id === gameState.fakeArtistId)?.name
+                        : undefined;
+                const entry: RoundArtwork = {
+                    id: `${currentMatchKey}-${captured.round}-${Date.now()}`,
+                    round: captured.round,
+                    word,
+                    category: captured.category,
+                    mode: captured.mode || gameState.gameMode,
+                    dataUrl: captured.dataUrl,
+                    fakeArtistName,
+                    drawerName: captured.drawerName
+                };
+                setTimeout(() => {
+                    setArtworkStore(prev => ({
+                        matchKey: currentMatchKey,
+                        items: prev.matchKey === currentMatchKey ? [...prev.items.slice(-5), entry] : [entry]
+                    }));
+                }, 0);
+            }
+
+            prevPhaseRef.current = nextPhase;
         }
-    }, [gameState.currentState]);
+    }, [
+        gameState.currentState,
+        gameState.prompt,
+        gameState.wordToGuess,
+        gameState.fakeArtistId,
+        gameState.gameMode,
+        gameState.players,
+        currentMatchKey
+    ]);
+
+    const matchArtworks = artworkStore.matchKey === currentMatchKey ? artworkStore.items : [];
 
     // SFX: Countdown Ticks (<= 5s)
     const prevTimerRef = useRef(gameState.timer);
@@ -524,9 +622,26 @@ const GameRoom = () => {
                         >
                             {isMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
                         </button>
-                        <button onClick={copyRoomLink} className="btn-secondary px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 text-xs sm:text-sm" title="Copy join link">
+                        <button
+                            type="button"
+                            onClick={toggleStreamerMode}
+                            aria-pressed={streamerMode}
+                            aria-label={streamerMode ? 'Show room code' : 'Hide room code (Streamer Mode)'}
+                            className={`btn-icon ${streamerMode ? 'bg-yellow-200 border-2 border-black' : ''}`}
+                            title={streamerMode ? 'Streamer Mode ON: room code hidden' : 'Hide room code (Streamer Mode)'}
+                        >
+                            {streamerMode ? <EyeOff size={18} /> : <Eye size={18} />}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={copyRoomLink}
+                            className="btn-secondary px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 text-xs sm:text-sm"
+                            title={streamerMode ? 'Copy invite link (room code hidden)' : 'Copy join link'}
+                        >
                             <Copy className="w-3.5 h-3.5" />
-                            <span className="font-mono">{roomId?.slice(0, 6)}</span>
+                            <span className="font-mono" data-testid="room-code-display">
+                                {streamerMode ? maskRoomCode(roomId) : roomId?.slice(0, 6)}
+                            </span>
                         </button>
                         <button onClick={leaveGame} className="btn-icon text-red-500" title="Leave Game">
                             <LogOut size={20} />
@@ -585,8 +700,18 @@ const GameRoom = () => {
                                             </div>
 
                                             <div className="pt-2 border-t-2 border-dashed border-gray-200 w-full flex flex-col items-center gap-1.5">
-                                                <span className="text-[11px] font-black uppercase tracking-wider text-gray-500">Invite Friends</span>
+                                                <div className="flex items-center gap-2 flex-wrap justify-center">
+                                                    <span className="text-[11px] font-black uppercase tracking-wider text-gray-500">
+                                                        Invite Friends
+                                                    </span>
+                                                    {streamerMode && (
+                                                        <span className="text-[10px] font-black bg-yellow-100 border border-black px-2 py-0.5 rounded-full text-black">
+                                                            Code Masked
+                                                        </span>
+                                                    )}
+                                                </div>
                                                 <button
+                                                    type="button"
                                                     onClick={copyRoomLink}
                                                     className="btn-primary w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2 text-sm"
                                                 >
@@ -919,6 +1044,7 @@ const GameRoom = () => {
                                             setDrawingTool('brush');
                                         }}
                                         onStrokeStart={() => isHost ? hostLogic.broadcastStrokeStart() : clientLogic.sendStrokeStart()}
+                                        onUnmountSnapshot={handleCanvasUnmountSnapshot}
                                         isAdmin={peerId !== gameState.currentDrawerId || gameState.currentState !== 'DRAWING'}
                                     />
                                 </div>
@@ -1088,13 +1214,14 @@ const GameRoom = () => {
                         gameState.currentState === 'RESULTS' && (
                             <div
                                 key="results"
-                                className="flex-1 overflow-y-auto bg-white absolute inset-0 z-30 flex items-center justify-center"
+                                className="flex-1 overflow-y-auto bg-white absolute inset-0 z-30 flex justify-center items-start"
                             >
                                 <ResultsView
                                     players={gameState.players}
                                     onPlayAgain={() => hostLogic.startGame(gameState.gameMode)}
                                     isHost={isHost}
                                     gameMode={gameState.gameMode}
+                                    artworks={matchArtworks}
                                 />
                             </div>
                         )
