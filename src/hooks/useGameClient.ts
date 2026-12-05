@@ -20,8 +20,13 @@ export const useGameClient = (
     const monitorRef = useRef<ConnectionMonitor | null>(null);
     const isConnectingRef = useRef(false);
     const isUnmountedRef = useRef(false);
+    const connectionStatusRef = useRef<ConnectionStatus>(connectionStatus);
     const onRemoteStrokeRef = useRef(onRemoteStroke);
     const joinInfoRef = useRef({ name: myName, avatarId: myAvatarId });
+
+    useEffect(() => {
+        connectionStatusRef.current = connectionStatus;
+    }, [connectionStatus]);
 
     useEffect(() => {
         onRemoteStrokeRef.current = onRemoteStroke;
@@ -34,7 +39,7 @@ export const useGameClient = (
     useEffect(() => {
         isUnmountedRef.current = false;
         if (!isHost) {
-            monitorRef.current = new ConnectionMonitor(3000, 8000);
+            monitorRef.current = new ConnectionMonitor(4000, 12000);
         }
         return () => {
             isUnmountedRef.current = true;
@@ -51,12 +56,12 @@ export const useGameClient = (
         }
     }, [hostId]);
 
-    const connectToHost = useCallback(async () => {
+    const connectToHost = useCallback(async (forceReconnect: boolean = false) => {
         if (!hostId || isHost) {
             if (isHost) setConnectionStatus('connected');
             return;
         }
-        if (isConnectingRef.current || !peerManager.isReady()) {
+        if (isConnectingRef.current || isUnmountedRef.current) {
             return;
         }
 
@@ -65,10 +70,18 @@ export const useGameClient = (
         monitorRef.current?.stop();
 
         try {
+            if (!peerManager.isReady() || !peerManager.ensureSignalingConnected()) {
+                await peerManager.initialize(peerManager.myId || undefined);
+            }
+
+            let attempt = 0;
             await retryWithBackoff(
                 async () => {
                     if (isUnmountedRef.current) throw new Error('Unmounted');
-                    await peerManager.connect(hostId);
+                    const shouldForce = forceReconnect || attempt > 0;
+                    attempt++;
+                    peerManager.ensureSignalingConnected();
+                    await peerManager.connect(hostId, { force: shouldForce, timeoutMs: 8000 });
                 },
                 8,
                 350
@@ -85,7 +98,8 @@ export const useGameClient = (
                 },
                 () => {
                     console.warn('Connection heartbeat timed out. Reconnecting...');
-                    void connectToHost();
+                    monitorRef.current?.stop();
+                    void connectToHost(true);
                 }
             );
 
@@ -118,20 +132,42 @@ export const useGameClient = (
         const handleDisconnect = (peerId: string) => {
             if (peerId === hostId) {
                 setIsConnected(false);
-                setConnectionStatus('disconnected');
+                setConnectionStatus('connecting');
                 monitorRef.current?.stop();
-                void connectToHost();
+                void connectToHost(true);
+            }
+        };
+
+        const handleResume = () => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            peerManager.ensureSignalingConnected();
+            if (connectionStatusRef.current !== 'connected' || monitorRef.current?.isLikelyDisconnected()) {
+                void connectToHost(true);
+            } else {
+                peerManager.send(hostId, { type: 'PING', payload: {} });
             }
         };
 
         peerManager.on('CONNECT', handleConnect);
         peerManager.on('DISCONNECT', handleDisconnect);
+        if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', handleResume);
+        }
+        if (typeof window !== 'undefined') {
+            window.addEventListener('online', handleResume);
+        }
 
         void connectToHost();
 
         return () => {
             peerManager.off('CONNECT', handleConnect);
             peerManager.off('DISCONNECT', handleDisconnect);
+            if (typeof document !== 'undefined') {
+                document.removeEventListener('visibilitychange', handleResume);
+            }
+            if (typeof window !== 'undefined') {
+                window.removeEventListener('online', handleResume);
+            }
             monitorRef.current?.stop();
         };
     }, [hostId, isHost, connectToHost]);

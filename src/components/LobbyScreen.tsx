@@ -8,6 +8,8 @@ import { WORD_CATEGORIES, type WordCategory } from '../data/words';
 import AvatarSelector from './AvatarSelector';
 import BrandLogo from './BrandLogo';
 import type { GameSettings } from '../network/types';
+import { peerManager } from '../network/PeerManager';
+import { useToast } from '../hooks/useToast';
 import { sanitizeName } from '../utils/validation';
 
 const PLAYER_NAME_KEY = 'deception-doodle-player-name';
@@ -16,10 +18,12 @@ const GAME_SETTINGS_KEY = 'deception-doodle-game-settings';
 
 const LobbyScreen = () => {
     const location = useLocation();
+    const { showToast } = useToast();
     const [joinId, setJoinId] = useState(() => {
         const params = new URLSearchParams(location.search);
         return (params.get('join') || '').trim().toUpperCase();
     });
+    const forceCloudSignaling = new URLSearchParams(location.search).get('sig') === 'cloud';
     const [name, setName] = useState(() => localStorage.getItem(PLAYER_NAME_KEY) || '');
     const [selectedAvatar, setSelectedAvatar] = useState(() => localStorage.getItem(PLAYER_AVATAR_KEY) || AVATARS[0].id);
     const navigate = useNavigate();
@@ -80,9 +84,11 @@ const LobbyScreen = () => {
         setIsCreating(true);
         try {
             const id = await initialize();
-            navigate(`/room/${id}`, { state: { playerName: cleanName, avatarId: selectedAvatar, settings: chosenSettings } });
+            const search = peerManager.isUsingFallbackSignaling() ? '?sig=cloud' : '';
+            navigate(`/room/${id}${search}`, { state: { playerName: cleanName, avatarId: selectedAvatar, settings: chosenSettings } });
         } catch (err) {
             console.error('Failed to create room', err);
+            showToast('Could not connect to signaling server. Please retry.', 'error');
             setIsCreating(false);
         }
     };
@@ -93,10 +99,12 @@ const LobbyScreen = () => {
         const cleanJoinId = joinId.trim().toUpperCase();
         if (!cleanJoinId || !cleanName) return;
         try {
-            await initialize();
-            navigate(`/room/${cleanJoinId}`, { state: { playerName: cleanName, avatarId: selectedAvatar } });
+            await initialize(forceCloudSignaling ? { forceCloudSignaling: true } : undefined);
+            const search = forceCloudSignaling || peerManager.isUsingFallbackSignaling() ? '?sig=cloud' : '';
+            navigate(`/room/${cleanJoinId}${search}`, { state: { playerName: cleanName, avatarId: selectedAvatar } });
         } catch (err) {
             console.error('Failed to join', err);
+            showToast('Could not reach signaling server. Please retry.', 'error');
         }
     };
 

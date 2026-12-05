@@ -6,9 +6,19 @@ export interface IceServerConfig {
     credential?: string;
 }
 
+export interface SignalingServerConfig {
+    host: string;
+    port?: number;
+    path?: string;
+    secure?: boolean;
+    key?: string;
+}
+
 export interface IceServerResponse {
     iceServers: IceServerConfig[];
     hasTurn: boolean;
+    signaling?: SignalingServerConfig;
+    allowCloudFallback?: boolean;
 }
 
 export const DEFAULT_STUN_SERVERS: IceServerConfig[] = [
@@ -17,35 +27,83 @@ export const DEFAULT_STUN_SERVERS: IceServerConfig[] = [
     { urls: 'stun:stun.cloudflare.com:3478' }
 ];
 
-/**
- * Parse ICE/TURN servers from server environment variables (or optional Metered TURN REST endpoint).
- */
-export const resolveServerIceServers = async (
+const ICE_SCHEME_RE = /^(turns?|stuns?):/i;
+const TURN_SCHEME_RE = /^turns?:/i;
+
+const entryHasTurn = (entry: IceServerConfig): boolean => {
+    const urls = Array.isArray(entry.urls) ? entry.urls : [entry.urls];
+    return urls.some(u => typeof u === 'string' && TURN_SCHEME_RE.test(u.trim()));
+};
+
+const parseSignalingConfig = (
+    env: Record<string, string | undefined>
+): { signaling?: SignalingServerConfig; allowCloudFallback?: boolean } => {
+    const rawHost = env.PEER_HOST?.trim();
+    if (!rawHost) return {};
+
+    const cleanHost = rawHost
+        .replace(/^(https?|wss?):\/\//i, '')
+        .replace(/\/.*$/, '')
+        .split(':')[0]
+        .trim();
+    if (!cleanHost) return {};
+
+    const secure = env.PEER_SECURE?.trim().toLowerCase() !== 'false';
+    const rawPort = env.PEER_PORT?.trim();
+    const parsedPort = rawPort ? Number.parseInt(rawPort, 10) : NaN;
+    const port =
+        Number.isFinite(parsedPort) && parsedPort > 0 && parsedPort <= 65535
+            ? parsedPort
+            : secure
+              ? 443
+              : 80;
+    const rawPath = env.PEER_PATH?.trim() || '/';
+    const path = rawPath.startsWith('/') ? rawPath : `/${rawPath}`;
+    const key = env.PEER_KEY?.trim() || 'peerjs';
+    const allowCloudFallback = env.PEER_ALLOW_CLOUD_FALLBACK?.trim().toLowerCase() !== 'false';
+
+    return {
+        signaling: { host: cleanHost, port, path, secure, key },
+        allowCloudFallback
+    };
+};
+
+interface ResolvedIceResult {
+    payload: IceServerResponse;
+    usedEphemeralTurn: boolean;
+}
+
+const resolveInternalIceServers = async (
     env: Record<string, string | undefined> = process.env
-): Promise<IceServerResponse> => {
+): Promise<ResolvedIceResult> => {
     const iceServers: IceServerConfig[] = [...DEFAULT_STUN_SERVERS];
     let hasTurn = false;
+    let usedEphemeralTurn = false;
 
     const rawTurnUrls = env.TURN_URLS || env.TURN_URL;
     if (rawTurnUrls) {
         const urls = rawTurnUrls
             .split(',')
             .map(u => u.trim())
-            .filter(Boolean);
+            .filter(u => u.length > 0 && ICE_SCHEME_RE.test(u));
 
         if (urls.length > 0) {
-            iceServers.push({
+            const entry: IceServerConfig = {
                 urls: urls.length === 1 ? urls[0] : urls,
-                ...(env.TURN_USERNAME ? { username: env.TURN_USERNAME } : {}),
+                ...(env.TURN_USERNAME?.trim() ? { username: env.TURN_USERNAME.trim() } : {}),
                 ...(env.TURN_CREDENTIAL ? { credential: env.TURN_CREDENTIAL } : {})
-            });
-            hasTurn = true;
+            };
+            iceServers.push(entry);
+            hasTurn = entryHasTurn(entry);
         }
     }
 
-    const meteredDomain = env.METERED_TURN_DOMAIN?.trim();
+    const rawMeteredDomain = env.METERED_TURN_DOMAIN?.trim();
+    const meteredDomain = rawMeteredDomain
+        ? rawMeteredDomain.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').trim()
+        : '';
     const meteredKey = env.METERED_TURN_SECRET_KEY?.trim();
-    if (!hasTurn && meteredDomain && meteredKey) {
+    if (meteredDomain && meteredKey) {
         try {
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), 3000);
@@ -66,17 +124,35 @@ export const resolveServerIceServers = async (
                     );
                     if (validEntries.length > 0) {
                         iceServers.push(...validEntries);
-                        hasTurn = true;
+                        if (validEntries.some(entryHasTurn)) {
+                            hasTurn = true;
+                        }
+                        usedEphemeralTurn = true;
                     }
                 }
             }
         } catch {
-            // Fall back to default STUN list if TURN REST lookup fails
+            // Fall back to existing STUN/static TURN list if Metered lookup fails
         }
     }
 
-    return { iceServers, hasTurn };
+    const { signaling, allowCloudFallback } = parseSignalingConfig(env);
+    return {
+        payload: {
+            iceServers,
+            hasTurn,
+            ...(signaling ? { signaling, allowCloudFallback } : {})
+        },
+        usedEphemeralTurn
+    };
 };
+
+/**
+ * Parse ICE/TURN servers and optional signaling endpoint from server environment variables.
+ */
+export const resolveServerIceServers = async (
+    env: Record<string, string | undefined> = process.env
+): Promise<IceServerResponse> => (await resolveInternalIceServers(env)).payload;
 
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (req.method !== 'GET') {
@@ -87,9 +163,13 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         return;
     }
 
-    const result = await resolveServerIceServers(process.env);
+    const { payload, usedEphemeralTurn } = await resolveInternalIceServers(process.env);
     res.statusCode = 200;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.setHeader('Cache-Control', 'no-store');
-    res.end(JSON.stringify(result));
+    // Ephemeral REST credentials must never be shared across visitors at CDN edge
+    res.setHeader(
+        'Cache-Control',
+        usedEphemeralTurn ? 'no-store' : 'public, max-age=60, s-maxage=300'
+    );
+    res.end(JSON.stringify(payload));
 }

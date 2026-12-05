@@ -29,6 +29,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 const RECENT_WORDS_STORAGE_KEY = 'deception-doodle-recent-words';
 const MAX_TRACKED_WORDS = 350;
+const DISCONNECT_GRACE_MS = 5000;
 
 const loadRecentWords = (): Set<string> => {
     try {
@@ -99,6 +100,7 @@ export const useGameHost = (
     const currentRoundRef = useRef(1);
     const votesRef = useRef<Map<string, string>>(new Map());
     const rateLimitersRef = useRef<Map<string, RateLimiter>>(new Map());
+    const disconnectGraceTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
     const turnSettledRef = useRef(false);
 
     const onStrokeReceivedRef = useRef(onStrokeReceived);
@@ -166,10 +168,13 @@ export const useGameHost = (
 
     // Cleanup timers on unmount
     useEffect(() => {
+        const graceTimers = disconnectGraceTimersRef.current;
         return () => {
             if (timerRef.current) clearInterval(timerRef.current);
             if (turnEndTimeoutRef.current) clearTimeout(turnEndTimeoutRef.current);
             if (broadcastTimeoutRef.current) clearTimeout(broadcastTimeoutRef.current);
+            graceTimers.forEach(t => clearTimeout(t));
+            graceTimers.clear();
         };
     }, []);
 
@@ -698,7 +703,16 @@ export const useGameHost = (
         }
     }, [enabled, gameState.gameMode, gameState.currentState, gameState.players, finishFakeArtistVoting]);
 
+    const clearDisconnectGrace = useCallback((peerId: string) => {
+        const timer = disconnectGraceTimersRef.current.get(peerId);
+        if (timer) {
+            clearTimeout(timer);
+            disconnectGraceTimersRef.current.delete(peerId);
+        }
+    }, []);
+
     const addPlayer = useCallback((id: string, rawName: string, isHostPlayer: boolean = false, playerAvatarId?: string) => {
+        clearDisconnectGrace(id);
         const cleanName = sanitizeName(rawName) || 'Anonymous';
         const safeAvatar = sanitizeAvatarId(playerAvatarId);
         setGameState((prev: GameContextState) => {
@@ -734,16 +748,27 @@ export const useGameHost = (
             return { ...prev, players: [...prev.players, newPlayer] };
         });
 
-        // Sync existing canvas snapshot to late-joining / reconnecting clients
-        if (!isHostPlayer && (stateRef.current.currentState === 'DRAWING' || stateRef.current.currentState === 'GUESSING')) {
+        if (!isHostPlayer) {
+            // Force-push latest state and canvas snapshot so reconnecting tabs always resync
             setTimeout(() => {
-                const snapshot = getCanvasSnapshotRef.current?.();
-                if (snapshot) {
-                    peerManager.send(id, { type: 'CANVAS_SYNC', payload: { dataUrl: snapshot } });
+                const latest = stateRef.current;
+                peerManager.send(id, {
+                    type: 'GAME_STATE_UPDATE',
+                    payload: sanitizeStateForPlayer(latest, id)
+                });
+                if (
+                    latest.currentState === 'DRAWING' ||
+                    latest.currentState === 'GUESSING' ||
+                    latest.currentState === 'TURN_RESULTS'
+                ) {
+                    const snapshot = getCanvasSnapshotRef.current?.();
+                    if (snapshot) {
+                        peerManager.send(id, { type: 'CANVAS_SYNC', payload: { dataUrl: snapshot } });
+                    }
                 }
-            }, 150);
+            }, 100);
         }
-    }, []);
+    }, [clearDisconnectGrace]);
 
     useEffect(() => {
         if (enabled && peerManager.myId && myName) {
@@ -751,27 +776,27 @@ export const useGameHost = (
         }
     }, [enabled, myName, myAvatarId, addPlayer]);
 
-    const handleDisconnect = useCallback((peerId: string) => {
+    const finalizeDisconnect = useCallback((peerId: string) => {
         const disconnectedPlayer = stateRef.current.players.find(p => p.id === peerId);
+        if (!disconnectedPlayer || disconnectedPlayer.isConnected === false) return;
+
         const wasCurrentDrawer = stateRef.current.currentDrawerId === peerId;
         const activeDrawingPhase = stateRef.current.currentState === 'WORD_SELECTION' || stateRef.current.currentState === 'DRAWING';
 
         setGameState(prev => ({
             ...prev,
             players: prev.players.map(p => (p.id === peerId ? { ...p, isConnected: false } : p)),
-            chatMessages: disconnectedPlayer
-                ? [
-                    ...prev.chatMessages,
-                    {
-                        id: String(Date.now()),
-                        playerId: 'SYSTEM',
-                        playerName: 'System',
-                        text: `${disconnectedPlayer.name} disconnected.`,
-                        type: 'SYSTEM',
-                        timestamp: Date.now()
-                    }
-                ]
-                : prev.chatMessages
+            chatMessages: [
+                ...prev.chatMessages,
+                {
+                    id: String(Date.now()),
+                    playerId: 'SYSTEM',
+                    playerName: 'System',
+                    text: `${disconnectedPlayer.name} disconnected.`,
+                    type: 'SYSTEM',
+                    timestamp: Date.now()
+                }
+            ]
         }));
 
         if (wasCurrentDrawer && activeDrawingPhase) {
@@ -782,6 +807,20 @@ export const useGameHost = (
             }
         }
     }, [startTurnResults]);
+
+    const handleDisconnect = useCallback((peerId: string) => {
+        const disconnectedPlayer = stateRef.current.players.find(p => p.id === peerId);
+        if (!disconnectedPlayer || disconnectedPlayer.isConnected === false) return;
+        if (disconnectGraceTimersRef.current.has(peerId)) return;
+
+        // Allow brief mobile app-switches / ICE restarts to recover without disrupting the turn
+        const graceTimer = setTimeout(() => {
+            disconnectGraceTimersRef.current.delete(peerId);
+            finalizeDisconnect(peerId);
+        }, DISCONNECT_GRACE_MS);
+
+        disconnectGraceTimersRef.current.set(peerId, graceTimer);
+    }, [finalizeDisconnect]);
 
     const startGame = (mode: GameMode = 'CLASSIC') => {
         const safeMode: GameMode = mode === 'FAKE_ARTIST' ? 'FAKE_ARTIST' : 'CLASSIC';
@@ -1021,6 +1060,18 @@ export const useGameHost = (
 
     const handleData = useCallback(({ peerId, data }: { peerId: string; data: ProtocolMessage }) => {
         switch (data.type) {
+            case 'PING': {
+                clearDisconnectGrace(peerId);
+                const sender = stateRef.current.players.find(p => p.id === peerId);
+                if (sender && sender.isConnected === false) {
+                    setGameState(prev => ({
+                        ...prev,
+                        players: prev.players.map(p => (p.id === peerId ? { ...p, isConnected: true } : p))
+                    }));
+                }
+                peerManager.send(peerId, { type: 'PONG', payload: {} });
+                break;
+            }
             case 'JOIN_REQUEST':
                 addPlayer(peerId, data.payload.name, false, data.payload.avatarId);
                 break;
@@ -1086,7 +1137,7 @@ export const useGameHost = (
                 onStrokeReceivedRef.current?.({ type: 'START' });
                 break;
         }
-    }, [addPlayer, broadcastClear, broadcastStroke, broadcastStrokeBatch]);
+    }, [addPlayer, broadcastClear, broadcastStroke, broadcastStrokeBatch, clearDisconnectGrace]);
 
     useEffect(() => {
         if (!enabled) return;

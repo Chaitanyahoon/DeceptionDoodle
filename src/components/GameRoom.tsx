@@ -3,6 +3,7 @@ import { useGameHost } from '../hooks/useGameHost';
 import { useGameClient } from '../hooks/useGameClient';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { usePeer } from '../network/PeerContext';
+import { peerManager } from '../network/PeerManager';
 import GameCanvas from './GameCanvas';
 import type { CanvasRef, DrawingTool, GameSettings, StrokeAction } from '../network/types';
 import ResultsView from './ResultsView';
@@ -85,7 +86,11 @@ const GameRoom = () => {
     }, [sessionData.avatarId]);
     const settings = sessionData.settings;
 
-    const { peerId, isInitialized, initialize, clearSession } = usePeer();
+    const { peerId, isInitialized, error: peerError, initialize, clearSession } = usePeer();
+    const forceCloudSignaling = useMemo(
+        () => new URLSearchParams(location.search).get('sig') === 'cloud',
+        [location.search]
+    );
     const loadTimeRef = useRef(Date.now());
     const initAttempted = useRef(false);
     const [isReconnecting, setIsReconnecting] = useState(false);
@@ -94,9 +99,11 @@ const GameRoom = () => {
     useEffect(() => {
         if (!isInitialized && !initAttempted.current) {
             initAttempted.current = true;
-            initialize().catch(err => console.error("Auto-init failed", err));
+            initialize(forceCloudSignaling ? { forceCloudSignaling: true } : undefined).catch(err =>
+                console.error("Auto-init failed", err)
+            );
         }
-    }, [isInitialized, initialize]);
+    }, [isInitialized, initialize, forceCloudSignaling]);
 
     // Save per-tab room session when we have valid data
     useEffect(() => {
@@ -112,16 +119,20 @@ const GameRoom = () => {
         }
     }, [roomId, playerName, avatarId, settings, peerId]);
 
-    // Handle page visibility changes (tab switching, minimizing)
+    // Wake signaling WebSocket promptly when returning from mobile background or regaining connectivity
     useEffect(() => {
-        const handleVisibilityChange = () => {
-            if (document.hidden) {
-                // Backgrounded tab
+        const handleWake = () => {
+            if (!document.hidden) {
+                peerManager.ensureSignalingConnected();
             }
         };
 
-        document.addEventListener('visibilitychange', handleVisibilityChange);
-        return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+        document.addEventListener('visibilitychange', handleWake);
+        window.addEventListener('online', handleWake);
+        return () => {
+            document.removeEventListener('visibilitychange', handleWake);
+            window.removeEventListener('online', handleWake);
+        };
     }, []);
 
     const leaveGame = () => {
@@ -324,7 +335,8 @@ const GameRoom = () => {
     }, [gameState.currentState, gameState.currentDrawerId, peerId]);
 
     const copyRoomLink = () => {
-        const joinLink = `${window.location.origin}/?join=${roomId}`;
+        const sigParam = peerManager.isUsingFallbackSignaling() ? '&sig=cloud' : '';
+        const joinLink = `${window.location.origin}/?join=${roomId}${sigParam}`;
         navigator.clipboard.writeText(joinLink);
         showToast('Join link copied!', 'success');
         setHasCopied(true);
@@ -411,16 +423,16 @@ const GameRoom = () => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [gameState.chatMessages.length, mobileTab]);
 
-    const showBlockingLoad = !isInitialized || (!isHost && connectionStatus === 'connecting' && gameState.players.length === 0);
-
-    // Explicitly handle "connecting" (Initial) or "reconnecting" (Background)
-
-    // Case 1: Blocking Load (First time or critical)
-    if (showBlockingLoad) {
+    if (!isInitialized && peerError) {
         return (
             <LoadingScreen
-                status={isReconnecting ? "reconnecting" : "connecting"}
-                text={isReconnecting ? "Reconnecting to Game..." : "Joining Game..."}
+                status="error"
+                text="Signaling Failed"
+                onRetry={() => {
+                    void initialize(forceCloudSignaling ? { forceCloudSignaling: true } : undefined).catch(
+                        err => console.error('Retry init failed', err)
+                    );
+                }}
                 onBack={() => navigate('/')}
             />
         );
@@ -431,7 +443,20 @@ const GameRoom = () => {
             <LoadingScreen
                 status="error"
                 text="Connection Failed"
-                onRetry={() => window.location.reload()}
+                onRetry={() => void clientLogic.connectToHost(true)}
+                onBack={() => navigate('/')}
+            />
+        );
+    }
+
+    const showBlockingLoad = !isInitialized || (!isHost && connectionStatus === 'connecting' && gameState.players.length === 0);
+
+    // Case 1: Blocking Load (First time or critical)
+    if (showBlockingLoad) {
+        return (
+            <LoadingScreen
+                status={isReconnecting ? "reconnecting" : "connecting"}
+                text={isReconnecting ? "Reconnecting to Game..." : "Joining Game..."}
                 onBack={() => navigate('/')}
             />
         );

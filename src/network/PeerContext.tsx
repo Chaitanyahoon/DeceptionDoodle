@@ -1,14 +1,14 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
-import { peerManager, PeerManager } from './PeerManager';
+import { peerManager, PeerManager, type PeerInitializeOptions } from './PeerManager';
 
 interface PeerContextType {
     peerId: string;
     isInitialized: boolean;
     manager: PeerManager;
     error: string | null;
-    initialize: () => Promise<string>;
+    initialize: (options?: PeerInitializeOptions) => Promise<string>;
     clearSession: () => void;
 }
 
@@ -42,20 +42,30 @@ export const PeerProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [isInitialized, setIsInitialized] = useState(() => peerManager.isReady());
     const [error, setError] = useState<string | null>(null);
 
-    const initialize = async () => {
+    const initialize = async (options?: PeerInitializeOptions) => {
+        setError(null);
         try {
             let id: string;
 
             if (peerId) {
                 try {
-                    await peerManager.initialize(peerId);
-                    id = peerId;
+                    id = await peerManager.initialize(peerId, options);
                 } catch (reuseError) {
-                    console.warn('Failed to reuse peer ID, generating new one:', reuseError);
-                    id = await peerManager.initialize();
+                    const errType = (reuseError as { type?: string } | null)?.type;
+                    if (errType === 'unavailable-id') {
+                        // Brief wait allows the previous tab socket on PeerServer to release on quick page refreshes
+                        await new Promise(resolve => setTimeout(resolve, 700));
+                        try {
+                            id = await peerManager.initialize(peerId, options);
+                        } catch {
+                            id = await peerManager.initialize(undefined, options);
+                        }
+                    } else {
+                        throw reuseError;
+                    }
                 }
             } else {
-                id = await peerManager.initialize();
+                id = await peerManager.initialize(undefined, options);
             }
 
             setPeerId(id);

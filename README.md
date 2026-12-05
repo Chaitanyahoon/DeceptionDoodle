@@ -107,8 +107,9 @@ Open `http://localhost:5173`. Both `/api/words` and `/api/ice-servers` are mount
 
 **Vercel** serves the Vite frontend alongside the serverless `/api/words` and `/api/ice-servers` functions via [`vercel.json`](vercel.json) (`/api/*` routes are excluded from SPA rewrites).
 
-> **WebRTC / TURN Configuration**: PeerJS uses public Google and Cloudflare STUN servers by default. For players behind strict corporate or symmetric mobile NATs, set server-side environment variables in Vercel (see [`.env.example`](.env.example)):
+> **WebRTC, TURN & Custom Signaling**: PeerJS uses public Google/Cloudflare STUN servers and `0.peerjs.com` by default. For higher player loads and strict corporate/mobile NATs, configure environment variables in Vercel (see [`.env.example`](.env.example)):
 > - `TURN_URL` / `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL` — served dynamically via `/api/ice-servers` so TURN credentials stay off the client JS bundle
 > - Or `METERED_TURN_DOMAIN` + `METERED_TURN_SECRET_KEY` for ephemeral TURN REST credentials
+> - Optional self-hosted signaling (`PEER_HOST`, `PEER_PORT`, `PEER_PATH`, `PEER_SECURE`, `PEER_KEY`) — supports e.g. a Render Web Service running `npx peerjs --port $PORT --key peerjs --path /myapp --proxied true`, with automatic fallback to `0.peerjs.com` when `PEER_ALLOW_CLOUD_FALLBACK` is enabled (default)
 >
 > **Word Bank Privacy**: The 500+ word list in `server/wordBank.ts` stays outside the static client bundle and is fetched only by the active room host through `/api/words`. Active secret words are masked per player over WebRTC by `sanitizeStateForPlayer`.
