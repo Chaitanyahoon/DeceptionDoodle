@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { usePeer } from '../network/PeerContext';
-import { Play, Users, ArrowRight, Zap, Eye, EyeOff, Globe, Lock, RefreshCw } from 'lucide-react';
+import { Play, Users, ArrowRight, Zap, Eye, EyeOff, Globe, RefreshCw } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AVATARS } from '../data/avatars';
 import { WORD_CATEGORIES, type WordCategory } from '../data/words';
 import AvatarSelector from './AvatarSelector';
 import BrandLogo from './BrandLogo';
+import RoomSettingsForm from './RoomSettingsForm';
 import ThemeToggle from './ThemeToggle';
 import type { GameSettings } from '../network/types';
 import { peerManager } from '../network/PeerManager';
@@ -196,210 +197,20 @@ const LobbyScreen = () => {
                             animate={{ scale: 1, y: 0, opacity: 1 }}
                             exit={{ scale: 0.96, y: 8, opacity: 0 }}
                             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                            className="card-cartoon p-4 sm:p-5 w-full max-w-md max-h-[92dvh] overflow-y-auto space-y-3 relative"
+                            className="card-cartoon p-4 sm:p-5 w-full max-w-md max-h-[92dvh] overflow-y-auto space-y-4 relative"
                         >
                             <h2 className="text-xl sm:text-2xl font-black text-center text-black dark:text-slate-100">Room Settings</h2>
 
-                            <div className="space-y-3">
-                                <div className="space-y-1">
-                                    <label className="text-xs text-gray-600 dark:text-slate-400 font-black uppercase tracking-wider">Game Mode</label>
-                                    <div className="grid grid-cols-2 gap-2">
-                                        {([
-                                            { id: 'CLASSIC', label: 'Classic', hint: 'Draw & Guess (2+)' },
-                                            { id: 'FAKE_ARTIST', label: 'Fake Artist', hint: 'Shared Topic, 1 Spy (3+)' }
-                                        ] as const).map(m => (
-                                            <button
-                                                key={m.id}
-                                                type="button"
-                                                onClick={() => updateSettings({ gameMode: m.id })}
-                                                className={`py-1.5 px-2.5 rounded-xl font-black border-[3px] transition-transform flex flex-col items-center leading-tight ${
-                                                    (settings.gameMode || 'CLASSIC') === m.id
-                                                        ? 'bg-primary border-black text-black shadow-cartoon-sm -translate-y-0.5'
-                                                        : 'bg-white dark:bg-slate-800 border-black dark:border-slate-500 text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
-                                                }`}
-                                            >
-                                                <span className="text-sm">{m.label}</span>
-                                                <span className="text-[10px] font-bold opacity-75">{m.hint}</span>
-                                            </button>
-                                        ))}
-                                    </div>
-                                </div>
-
-                                <div className="space-y-1">
-                                    <label className="text-xs text-gray-600 dark:text-slate-400 font-black uppercase tracking-wider">Word Topic</label>
-                                    <div className="flex flex-wrap gap-1.5">
-                                        {WORD_CATEGORIES.map(cat => (
-                                            <button
-                                                key={cat}
-                                                type="button"
-                                                onClick={() => updateSettings({ category: cat })}
-                                                className={`py-1 px-2.5 rounded-lg text-[11px] font-black border-2 border-black dark:border-slate-500 transition-colors ${
-                                                    (settings.category || 'Mix') === cat
-                                                        ? 'bg-secondary text-black shadow-cartoon-sm border-black'
-                                                        : 'bg-white dark:bg-slate-800 text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
-                                                }`}
-                                            >
-                                                {cat === 'Mix' ? 'All Topics' : cat}
-                                            </button>
-                                        ))}
-                                    </div>
-                                </div>
-
-                                <div className="space-y-1">
-                                    <label className="text-xs text-gray-600 dark:text-slate-400 font-black uppercase tracking-wider">Word Difficulty</label>
-                                    <div className="grid grid-cols-4 gap-2">
-                                        {([
-                                            { id: 'mix', label: 'Mix' },
-                                            { id: 'easy', label: 'Easy' },
-                                            { id: 'medium', label: 'Medium' },
-                                            { id: 'hard', label: 'Hard' }
-                                        ] as const).map(d => (
-                                            <button
-                                                key={d.id}
-                                                type="button"
-                                                onClick={() => updateSettings({ difficulty: d.id })}
-                                                className={`py-1.5 px-2 rounded-xl text-xs font-black border-[2.5px] transition-colors ${
-                                                    (settings.difficulty || 'mix') === d.id
-                                                        ? 'bg-primary border-black text-black shadow-cartoon-sm'
-                                                        : 'bg-white dark:bg-slate-800 border-black dark:border-slate-500 text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
-                                                }`}
-                                            >
-                                                {d.label}
-                                            </button>
-                                        ))}
-                                    </div>
-                                </div>
-
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    <div className="space-y-1.5">
-                                        <div className="flex items-center justify-between gap-1">
-                                            <label className="text-xs text-gray-600 dark:text-slate-400 font-black uppercase tracking-wider">Rounds</label>
-                                            <div className="flex items-center gap-1">
-                                                <button
-                                                    type="button"
-                                                    aria-label="Decrease rounds"
-                                                    onClick={() => updateSettings({ rounds: Math.max(1, settingsRef.current.rounds - 1) })}
-                                                    className="w-6 h-6 rounded-lg border-2 border-black dark:border-slate-500 bg-white dark:bg-slate-800 text-black dark:text-slate-100 font-black text-xs hover:bg-gray-100 dark:hover:bg-slate-700"
-                                                >
-                                                    -
-                                                </button>
-                                                <span className="text-xs font-black bg-yellow-100 border-2 border-black px-2 py-0.5 rounded-lg min-w-[40px] text-center text-black">
-                                                    {settings.rounds}
-                                                </span>
-                                                <button
-                                                    type="button"
-                                                    aria-label="Increase rounds"
-                                                    onClick={() => updateSettings({ rounds: Math.min(10, settingsRef.current.rounds + 1) })}
-                                                    className="w-6 h-6 rounded-lg border-2 border-black dark:border-slate-500 bg-white dark:bg-slate-800 text-black dark:text-slate-100 font-black text-xs hover:bg-gray-100 dark:hover:bg-slate-700"
-                                                >
-                                                    +
-                                                </button>
-                                            </div>
-                                        </div>
-                                        <div className="grid grid-cols-3 gap-1.5">
-                                            {[
-                                                { value: 2, hint: 'Quick' },
-                                                { value: 3, hint: 'Std' },
-                                                { value: 5, hint: 'Long' }
-                                            ].map(r => (
-                                                <button
-                                                    key={r.value}
-                                                    type="button"
-                                                    onClick={() => updateSettings({ rounds: r.value })}
-                                                    className={`py-1.5 px-1 rounded-xl font-black border-2 transition-transform flex flex-col items-center leading-tight ${
-                                                        settings.rounds === r.value
-                                                            ? 'bg-primary border-black text-black shadow-cartoon-sm -translate-y-0.5'
-                                                            : 'bg-white dark:bg-slate-800 border-black dark:border-slate-500 text-gray-500 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
-                                                    }`}
-                                                >
-                                                    <span className="text-xs">{r.value}</span>
-                                                    <span className="text-[9px] font-bold opacity-75">{r.hint}</span>
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </div>
-
-                                    <div className="space-y-1.5">
-                                        <div className="flex items-center justify-between gap-1">
-                                            <label className="text-xs text-gray-600 dark:text-slate-400 font-black uppercase tracking-wider">Draw Time</label>
-                                            <div className="flex items-center gap-1">
-                                                <button
-                                                    type="button"
-                                                    aria-label="Decrease draw time"
-                                                    onClick={() => updateSettings({ drawTime: Math.max(30, settingsRef.current.drawTime - 15) })}
-                                                    className="w-6 h-6 rounded-lg border-2 border-black dark:border-slate-500 bg-white dark:bg-slate-800 text-black dark:text-slate-100 font-black text-xs hover:bg-gray-100 dark:hover:bg-slate-700"
-                                                >
-                                                    -
-                                                </button>
-                                                <span className="text-xs font-black bg-yellow-100 border-2 border-black px-2 py-0.5 rounded-lg min-w-[44px] text-center text-black">
-                                                    {settings.drawTime}s
-                                                </span>
-                                                <button
-                                                    type="button"
-                                                    aria-label="Increase draw time"
-                                                    onClick={() => updateSettings({ drawTime: Math.min(120, settingsRef.current.drawTime + 15) })}
-                                                    className="w-6 h-6 rounded-lg border-2 border-black dark:border-slate-500 bg-white dark:bg-slate-800 text-black dark:text-slate-100 font-black text-xs hover:bg-gray-100 dark:hover:bg-slate-700"
-                                                >
-                                                    +
-                                                </button>
-                                            </div>
-                                        </div>
-                                        <div className="grid grid-cols-3 gap-1.5">
-                                            {[
-                                                { value: 45, hint: 'Fast' },
-                                                { value: 60, hint: 'Normal' },
-                                                { value: 90, hint: 'Relax' }
-                                            ].map(t => (
-                                                <button
-                                                    key={t.value}
-                                                    type="button"
-                                                    onClick={() => updateSettings({ drawTime: t.value })}
-                                                    className={`py-1.5 px-1 rounded-xl font-black border-2 transition-transform flex flex-col items-center leading-tight ${
-                                                        settings.drawTime === t.value
-                                                            ? 'bg-primary border-black text-black shadow-cartoon-sm -translate-y-0.5'
-                                                            : 'bg-white dark:bg-slate-800 border-black dark:border-slate-500 text-gray-500 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
-                                                    }`}
-                                                >
-                                                    <span className="text-xs">{t.value}s</span>
-                                                    <span className="text-[9px] font-bold opacity-75">{t.hint}</span>
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div className="space-y-1">
-                                    <label className="text-xs text-gray-600 dark:text-slate-400 font-black uppercase tracking-wider">Visibility</label>
-                                    <div className="grid grid-cols-2 gap-2">
-                                        <button
-                                            type="button"
-                                            onClick={() => updateSettings({ isPublic: false })}
-                                            aria-pressed={!settings.isPublic}
-                                            className={`py-1.5 px-2.5 rounded-xl font-black border-[2.5px] flex items-center justify-center gap-1.5 text-xs ${
-                                                !settings.isPublic
-                                                    ? 'bg-primary border-black text-black shadow-cartoon-sm'
-                                                    : 'bg-white dark:bg-slate-800 border-black dark:border-slate-500 text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
-                                            }`}
-                                        >
-                                            <Lock className="w-3.5 h-3.5" />
-                                            Private
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => updateSettings({ isPublic: true })}
-                                            aria-pressed={Boolean(settings.isPublic)}
-                                            className={`py-1.5 px-2.5 rounded-xl font-black border-[2.5px] flex items-center justify-center gap-1.5 text-xs ${
-                                                settings.isPublic
-                                                    ? 'bg-green-300 border-black text-black shadow-cartoon-sm'
-                                                    : 'bg-white dark:bg-slate-800 border-black dark:border-slate-500 text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
-                                            }`}
-                                        >
-                                            <Globe className="w-3.5 h-3.5" />
-                                            Public Lobby
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
+                            <RoomSettingsForm
+                                gameMode={settings.gameMode || 'CLASSIC'}
+                                rounds={settings.rounds}
+                                drawTime={settings.drawTime}
+                                category={settings.category || 'Mix'}
+                                difficulty={settings.difficulty || 'mix'}
+                                isPublic={Boolean(settings.isPublic)}
+                                onGameModeChange={(mode) => updateSettings({ gameMode: mode })}
+                                onUpdate={updateSettings}
+                            />
 
                             <div className="flex gap-3 pt-1">
                                 <button

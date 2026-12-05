@@ -8,8 +8,9 @@ import GameCanvas from './GameCanvas';
 import type { CanvasRef, DrawingTool, GameSettings, StrokeAction } from '../network/types';
 import ResultsView from './ResultsView';
 import VotingPanel from './VotingPanel';
-import { Clock, Copy, Volume2, VolumeX, LogOut, Send, Check, Vote, Eye, EyeOff, Globe, Lock } from 'lucide-react';
+import { Clock, Copy, Volume2, VolumeX, LogOut, Send, Check, Vote, Eye, EyeOff } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
+import RoomSettingsForm from './RoomSettingsForm';
 import ThemeToggle from './ThemeToggle';
 
 import DrawingToolbar from './DrawingToolbar';
@@ -20,7 +21,6 @@ import LoadingScreen from './LoadingScreen'; // New Import
 import { v4 as uuidv4 } from 'uuid';
 import { soundManager } from '../utils/SoundManager';
 import { getAvatarById } from '../data/avatars';
-import { WORD_CATEGORIES } from '../data/words';
 import { getHintMeta } from '../utils/gameLogic';
 import AvatarSelector from './AvatarSelector';
 import MobileTabs from './MobileTabs';
@@ -644,18 +644,20 @@ const GameRoom = () => {
             <header className="h-14 sm:h-16 bg-white dark:bg-[#162036] border-b-[3px] border-black dark:border-slate-600 flex items-center justify-between px-3 sm:px-6 z-20 shrink-0 transition-colors duration-200">
                 <div className="flex items-center justify-between w-full gap-2">
                     <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                        <div
-                            role="status"
-                            aria-live="polite"
-                            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border-[3px] border-black min-w-[70px] justify-center bg-gradient-to-br from-yellow-300 to-yellow-200 text-black shadow-cartoon-sm transition-transform ${
-                                gameState.currentState !== 'LOBBY' && gameState.timer <= 10 && gameState.timer > 0
-                                    ? 'animate-timer-urgent ring-2 ring-red-400'
-                                    : ''
-                            }`}
-                        >
-                            <Clock className="w-4 h-4 text-black shrink-0" />
-                            <span className="font-black font-mono text-sm">{gameState.timer}s</span>
-                        </div>
+                        {gameState.currentState !== 'LOBBY' && (
+                            <div
+                                role="status"
+                                aria-live="polite"
+                                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border-[3px] border-black min-w-[70px] justify-center bg-gradient-to-br from-yellow-300 to-yellow-200 text-black shadow-cartoon-sm transition-transform ${
+                                    gameState.timer <= 10 && gameState.timer > 0
+                                        ? 'animate-timer-urgent ring-2 ring-red-400'
+                                        : ''
+                                }`}
+                            >
+                                <Clock className="w-4 h-4 text-black shrink-0" />
+                                <span className="font-black font-mono text-sm">{gameState.timer}s</span>
+                            </div>
+                        )}
 
                         <div className="flex lg:hidden items-center gap-1.5 text-xs font-black truncate">
                             {gameState.currentState !== 'LOBBY' && (
@@ -815,160 +817,25 @@ const GameRoom = () => {
                                                     <span>{hasCopied ? 'COPIED!' : 'COPY JOIN LINK'}</span>
                                                     {!hasCopied && <Copy className="w-4 h-4" />}
                                                 </button>
-                                                {isHost && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => hostLogic.updateSettings({ isPublic: !isPublicRoom })}
-                                                        aria-pressed={isPublicRoom}
-                                                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border-2 border-black text-[11px] font-black transition-colors ${
-                                                            isPublicRoom
-                                                                ? 'bg-green-200 text-green-950'
-                                                                : 'bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-700'
-                                                        }`}
-                                                    >
-                                                        {isPublicRoom ? (
-                                                            <>
-                                                                <Globe className="w-3 h-3" />
-                                                                Public · Listed in Lobby
-                                                            </>
-                                                        ) : (
-                                                            <>
-                                                                <Lock className="w-3 h-3" />
-                                                                Private · Invite Only
-                                                            </>
-                                                        )}
-                                                    </button>
-                                                )}
                                             </div>
                                         </div>
 
                                         <div className="w-full space-y-3 text-left md:border-l-2 md:border-dashed md:border-gray-200 dark:md:border-slate-600 md:pl-5 pt-3 md:pt-0 border-t-2 md:border-t-0 border-dashed border-gray-200 dark:border-slate-600">
                                     {isHost ? (
                                         <div className="w-full space-y-3 text-left">
-                                            {/* Host-only Mode Selector */}
-                                            <div className="space-y-1.5">
-                                                <span className="block text-[11px] font-black uppercase tracking-wider text-gray-500 dark:text-slate-400 text-center">
-                                                    Game Mode (Host Only)
-                                                </span>
-                                                <div className="grid grid-cols-2 gap-2.5">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => hostLogic.setGameMode('CLASSIC')}
-                                                        aria-pressed={gameState.gameMode === 'CLASSIC'}
-                                                        className={`p-2.5 rounded-xl border-[3px] border-black font-black text-center transition-transform ${
-                                                            gameState.gameMode === 'CLASSIC'
-                                                                ? 'bg-green-300 text-black shadow-cartoon-sm -translate-y-0.5'
-                                                                : 'bg-white dark:bg-slate-800 dark:border-slate-500 text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
-                                                        }`}
-                                                    >
-                                                        <div className="text-sm">CLASSIC</div>
-                                                        <div className="text-[10px] font-bold opacity-75">Draw &amp; Guess (2+)</div>
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => hostLogic.setGameMode('FAKE_ARTIST')}
-                                                        aria-pressed={gameState.gameMode === 'FAKE_ARTIST'}
-                                                        className={`p-2.5 rounded-xl border-[3px] border-black font-black text-center transition-transform ${
-                                                            gameState.gameMode === 'FAKE_ARTIST'
-                                                                ? 'bg-red-300 text-black shadow-cartoon-sm -translate-y-0.5'
-                                                                : 'bg-white dark:bg-slate-800 dark:border-slate-500 text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
-                                                        }`}
-                                                    >
-                                                        <div className="text-sm">FAKE ARTIST</div>
-                                                        <div className="text-[10px] font-bold opacity-75">Shared Topic, 1 Spy (3+)</div>
-                                                    </button>
-                                                </div>
-                                            </div>
-
-                                            {/* Host-only Rounds, Draw Time & Difficulty Controls */}
-                                            <div className="space-y-2.5 bg-slate-50 dark:bg-slate-800/80 border-2 border-black dark:border-slate-500 rounded-2xl p-2.5">
-                                                <div className="grid grid-cols-2 gap-2.5">
-                                                    <div className="flex flex-col items-center gap-1">
-                                                        <span className="text-[10px] font-black uppercase text-gray-500 dark:text-slate-400">Rounds</span>
-                                                        <div className="flex items-center gap-2">
-                                                            <button
-                                                                type="button"
-                                                                aria-label="Decrease rounds"
-                                                                onClick={() => hostLogic.updateSettings({ rounds: gameState.settings.rounds - 1 })}
-                                                                className="w-7 h-7 rounded-lg border-2 border-black dark:border-slate-500 bg-white dark:bg-slate-700 text-black dark:text-slate-100 font-black hover:bg-yellow-100 dark:hover:bg-slate-600"
-                                                            >
-                                                                -
-                                                            </button>
-                                                            <span className="font-mono font-black text-sm w-6 text-center text-black dark:text-slate-100">{gameState.settings.rounds}</span>
-                                                            <button
-                                                                type="button"
-                                                                aria-label="Increase rounds"
-                                                                onClick={() => hostLogic.updateSettings({ rounds: gameState.settings.rounds + 1 })}
-                                                                className="w-7 h-7 rounded-lg border-2 border-black dark:border-slate-500 bg-white dark:bg-slate-700 text-black dark:text-slate-100 font-black hover:bg-yellow-100 dark:hover:bg-slate-600"
-                                                            >
-                                                                +
-                                                            </button>
-                                                        </div>
-                                                    </div>
-                                                    <div className="flex flex-col items-center gap-1">
-                                                        <span className="text-[10px] font-black uppercase text-gray-500 dark:text-slate-400">Draw Time</span>
-                                                        <div className="flex items-center gap-2">
-                                                            <button
-                                                                type="button"
-                                                                aria-label="Decrease draw time"
-                                                                onClick={() => hostLogic.updateSettings({ drawTime: gameState.settings.drawTime - 15 })}
-                                                                className="w-7 h-7 rounded-lg border-2 border-black dark:border-slate-500 bg-white dark:bg-slate-700 text-black dark:text-slate-100 font-black hover:bg-yellow-100 dark:hover:bg-slate-600"
-                                                            >
-                                                                -
-                                                            </button>
-                                                            <span className="font-mono font-black text-sm w-9 text-center text-black dark:text-slate-100">{gameState.settings.drawTime}s</span>
-                                                            <button
-                                                                type="button"
-                                                                aria-label="Increase draw time"
-                                                                onClick={() => hostLogic.updateSettings({ drawTime: gameState.settings.drawTime + 15 })}
-                                                                className="w-7 h-7 rounded-lg border-2 border-black dark:border-slate-500 bg-white dark:bg-slate-700 text-black dark:text-slate-100 font-black hover:bg-yellow-100 dark:hover:bg-slate-600"
-                                                            >
-                                                                +
-                                                            </button>
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                                <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-200 dark:border-slate-600">
-                                                    <span className="text-[10px] font-black text-gray-600 dark:text-slate-300 pl-1">Difficulty</span>
-                                                    <div className="grid grid-cols-4 gap-1 flex-1 max-w-[240px]">
-                                                        {(['mix', 'easy', 'medium', 'hard'] as const).map(diff => (
-                                                            <button
-                                                                key={diff}
-                                                                type="button"
-                                                                onClick={() => hostLogic.updateSettings({ difficulty: diff })}
-                                                                className={`py-1 rounded-lg text-[10px] font-black uppercase border-2 transition-colors ${
-                                                                    (gameState.settings.difficulty || 'mix') === diff
-                                                                        ? 'bg-primary border-black text-black'
-                                                                        : 'bg-white dark:bg-slate-700 border-gray-300 dark:border-slate-500 text-gray-600 dark:text-slate-200 hover:border-black dark:hover:border-slate-300'
-                                                                }`}
-                                                            >
-                                                                {diff}
-                                                            </button>
-                                                        ))}
-                                                    </div>
-                                                </div>
-
-                                                <div className="flex items-start justify-between gap-2 pt-2 border-t border-gray-200 dark:border-slate-600">
-                                                    <span className="text-[10px] font-black text-gray-600 dark:text-slate-300 pl-1 pt-1">Topic</span>
-                                                    <div className="flex flex-wrap justify-end gap-1 flex-1">
-                                                        {WORD_CATEGORIES.map(cat => (
-                                                            <button
-                                                                key={cat}
-                                                                type="button"
-                                                                onClick={() => hostLogic.updateSettings({ category: cat })}
-                                                                className={`px-2 py-0.5 rounded-lg text-[10px] font-black border-2 transition-colors ${
-                                                                    (gameState.settings.category || 'Mix') === cat
-                                                                        ? 'bg-secondary border-black text-black'
-                                                                        : 'bg-white dark:bg-slate-700 border-gray-300 dark:border-slate-500 text-gray-600 dark:text-slate-200 hover:border-black dark:hover:border-slate-300'
-                                                                }`}
-                                                            >
-                                                                {cat === 'Mix' ? 'All' : cat}
-                                                            </button>
-                                                        ))}
-                                                    </div>
-                                                </div>
-                                            </div>
+                                            <span className="block text-[11px] font-black uppercase tracking-wider text-gray-500 dark:text-slate-400 text-center">
+                                                Room Settings
+                                            </span>
+                                            <RoomSettingsForm
+                                                gameMode={gameState.gameMode}
+                                                rounds={gameState.settings.rounds}
+                                                drawTime={gameState.settings.drawTime}
+                                                category={gameState.settings.category || 'Mix'}
+                                                difficulty={gameState.settings.difficulty || 'mix'}
+                                                isPublic={isPublicRoom}
+                                                onGameModeChange={(mode) => hostLogic.setGameMode(mode)}
+                                                onUpdate={(patch) => hostLogic.updateSettings(patch)}
+                                            />
 
                                             {/* Start Game CTA */}
                                             {(() => {
