@@ -1,17 +1,19 @@
 // import { motion, AnimatePresence } from 'framer-motion';
-import { Pencil, CheckCircle } from 'lucide-react';
-import type { Player } from '../network/types';
+import { Pencil, CheckCircle, Eye } from 'lucide-react';
+import type { Player, Spectator } from '../network/types';
 import { getAvatarById } from '../data/avatars';
 
 interface PlayerListProps {
     players: Player[];
+    spectators?: Spectator[];
     currentDrawerId?: string;
     myId?: string;
 }
 
-const PlayerList = ({ players, currentDrawerId, myId }: PlayerListProps) => {
+const PlayerList = ({ players, spectators = [], currentDrawerId, myId }: PlayerListProps) => {
     // Sort: Score descending
     const sortedPlayers = [...players].sort((a, b) => b.score - a.score);
+    const activeSpectators = spectators.filter(s => s.isConnected !== false);
 
     return (
         <div className="card-cartoon p-3 h-full flex flex-col gap-3" role="list" aria-label="Players">
@@ -81,6 +83,30 @@ const PlayerList = ({ players, currentDrawerId, myId }: PlayerListProps) => {
                     );
                 })}
             </div>
+
+            {activeSpectators.length > 0 && (
+                <div className="border-t-2 border-gray-100 pt-2 space-y-1.5">
+                    <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-gray-500">
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Spectating ({activeSpectators.length})</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                        {activeSpectators.map(spec => (
+                            <span
+                                key={spec.id}
+                                className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border border-black ${
+                                    spec.id === myId ? 'bg-blue-100 text-black' : 'bg-gray-100 text-gray-700'
+                                }`}
+                            >
+                                <span className="max-w-[110px] truncate">
+                                    {spec.name}
+                                    {spec.id === myId ? ' (You)' : ''}
+                                </span>
+                            </span>
+                        ))}
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

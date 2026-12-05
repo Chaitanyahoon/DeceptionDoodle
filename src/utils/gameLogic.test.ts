@@ -84,6 +84,45 @@ describe('sanitizeStateForPlayer', () => {
         expect(forDrawer.wordChoiceMeta).toHaveLength(3);
         expect(forGuesser.wordChoiceMeta).toBeUndefined();
     });
+
+    test('masks secret words, hints, and fakeArtistId for spectators until reveal phases', () => {
+        const spectator = { id: 'spec-1', name: 'Watcher', avatarId: 'hero-iron', isConnected: true };
+        const classicState: GameContextState = {
+            ...INITIAL_GAME_STATE,
+            gameMode: 'CLASSIC',
+            currentState: 'DRAWING',
+            currentDrawerId: 'drawer',
+            wordToGuess: 'Volcano',
+            prompt: 'Volcano',
+            hint: 'V _ _ c _ _ _',
+            spectators: [spectator]
+        };
+
+        const forClassicSpec = sanitizeStateForPlayer(classicState, 'spec-1');
+        expect(forClassicSpec.wordToGuess).toBeUndefined();
+        expect(forClassicSpec.prompt).toBe('');
+        expect(forClassicSpec.hint).toBeUndefined();
+
+        const fakeState: GameContextState = {
+            ...INITIAL_GAME_STATE,
+            gameMode: 'FAKE_ARTIST',
+            currentState: 'DRAWING',
+            currentDrawerId: 'p1',
+            fakeArtistId: 'p2',
+            wordToGuess: 'Penguin',
+            prompt: 'Penguin',
+            spectators: [spectator]
+        };
+
+        const forFakeSpec = sanitizeStateForPlayer(fakeState, 'spec-1');
+        expect(forFakeSpec.wordToGuess).toBeUndefined();
+        expect(forFakeSpec.prompt).toBe('');
+        expect(forFakeSpec.fakeArtistId).toBeUndefined();
+
+        const onReveal = sanitizeStateForPlayer({ ...fakeState, currentState: 'TURN_RESULTS' }, 'spec-1');
+        expect(onReveal.prompt).toBe('Penguin');
+        expect(onReveal.fakeArtistId).toBe('p2');
+    });
 });
 
 describe('isCloseGuess & normalization', () => {

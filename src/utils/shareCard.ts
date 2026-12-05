@@ -156,114 +156,144 @@ export const renderMatchShareCardBlob = async ({
     ctx.fill();
     ctx.stroke();
 
-    // Left Pane: Artwork preview frame
-    const artSize = 440;
-    const artX = cx + 44;
-    const artY = cy + 88;
+    // Left Pane: Framed Artwork Poster clipped cleanly inside outer black border
+    const artX = cx + 36;
+    const artY = cy + 36;
+    const artSize = ch - 72;
+    const captionHeight = 56;
+    const drawAreaH = artSize - captionHeight;
 
     ctx.fillStyle = '#000000';
-    drawRoundedRect(ctx, artX + 8, artY + 8, artSize, artSize, 26);
+    drawRoundedRect(ctx, artX + 10, artY + 10, artSize, artSize, 28);
     ctx.fill();
 
+    ctx.save();
+    drawRoundedRect(ctx, artX, artY, artSize, artSize, 28);
+    ctx.clip();
+
     ctx.fillStyle = '#FFFFFF';
-    ctx.lineWidth = 5;
-    drawRoundedRect(ctx, artX, artY, artSize, artSize, 26);
-    ctx.fill();
-    ctx.stroke();
+    ctx.fillRect(artX, artY, artSize, artSize);
 
     if (artwork?.dataUrl) {
         const img = await loadImage(artwork.dataUrl);
         if (img) {
-            ctx.save();
-            drawRoundedRect(ctx, artX + 4, artY + 4, artSize - 8, artSize - 8, 22);
-            ctx.clip();
-            ctx.drawImage(img, artX + 4, artY + 4, artSize - 8, artSize - 8);
-            ctx.restore();
+            ctx.drawImage(img, artX + 14, artY + 12, artSize - 28, drawAreaH - 22);
         }
     } else {
         ctx.fillStyle = '#6B7280';
         ctx.font = '800 28px Fredoka, Inter, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('Match Complete!', artX + artSize / 2, artY + artSize / 2);
+        ctx.fillText('Match Complete!', artX + artSize / 2, artY + drawAreaH / 2);
         ctx.textAlign = 'left';
     }
 
-    // Header brand badge above artwork
+    // Integrated caption footer flush inside artwork frame
     ctx.fillStyle = '#FFEB3B';
+    ctx.fillRect(artX, artY + drawAreaH, artSize, captionHeight);
+
+    ctx.beginPath();
+    ctx.moveTo(artX, artY + drawAreaH);
+    ctx.lineTo(artX + artSize, artY + drawAreaH);
     ctx.lineWidth = 4;
-    drawRoundedRect(ctx, artX, cy + 28, 250, 44, 14);
-    ctx.fill();
+    ctx.strokeStyle = '#000000';
     ctx.stroke();
+
     ctx.fillStyle = '#000000';
     ctx.font = '900 22px Fredoka, Inter, sans-serif';
-    ctx.fillText('DECEPTION DOODLE', artX + 18, cy + 57);
+    ctx.fillText(fitText(ctx, spec.wordBadge, artSize - 190), artX + 22, artY + drawAreaH + 35);
+    if (spec.subBadge) {
+        ctx.textAlign = 'right';
+        ctx.font = '700 17px Fredoka, Inter, sans-serif';
+        ctx.fillStyle = artwork?.fakeArtistName ? '#991B1B' : '#1F2937';
+        ctx.fillText(fitText(ctx, spec.subBadge, 210), artX + artSize - 22, artY + drawAreaH + 34);
+        ctx.textAlign = 'left';
+    }
 
-    // Mode pill next to brand badge
-    ctx.fillStyle = gameMode === 'FAKE_ARTIST' ? '#FECACA' : '#BBF7D0';
-    drawRoundedRect(ctx, artX + 264, cy + 28, 176, 44, 14);
-    ctx.fill();
+    ctx.restore();
+
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#000000';
+    drawRoundedRect(ctx, artX, artY, artSize, artSize, 28);
     ctx.stroke();
-    ctx.fillStyle = '#000000';
-    ctx.font = '800 18px Fredoka, Inter, sans-serif';
-    ctx.fillText(spec.modeLabel, artX + 280, cy + 56);
 
-    // Right Pane: Winner, Badges & Leaderboard
+    // Right Pane: Clean editorial scoreboard
     const rightX = artX + artSize + 44;
-    const rightW = cw - (artSize + 132);
+    const rightW = cw - (artSize + 116);
 
-    ctx.fillStyle = '#000000';
-    ctx.font = '900 44px Fredoka, Inter, sans-serif';
-    ctx.fillText(fitText(ctx, spec.title, rightW), rightX, cy + 128);
-
-    // Secret word + Fake artist pills
-    let pillY = cy + 150;
+    // Eyebrow brand + mode pills
     ctx.fillStyle = '#FFEB3B';
     ctx.lineWidth = 3.5;
-    drawRoundedRect(ctx, rightX, pillY, rightW, 46, 14);
+    ctx.strokeStyle = '#000000';
+    drawRoundedRect(ctx, rightX, artY + 4, 214, 38, 12);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#000000';
-    ctx.font = '800 22px Fredoka, Inter, sans-serif';
-    ctx.fillText(fitText(ctx, spec.wordBadge, rightW - 28), rightX + 16, pillY + 30);
+    ctx.font = '900 18px Fredoka, Inter, sans-serif';
+    ctx.fillText('DECEPTION DOODLE', rightX + 16, artY + 29);
 
-    pillY += 58;
-    if (spec.subBadge) {
-        ctx.fillStyle = artwork?.fakeArtistName ? '#FEE2E2' : '#DBEAFE';
-        drawRoundedRect(ctx, rightX, pillY, rightW, 40, 12);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#000000';
-        ctx.font = '800 19px Fredoka, Inter, sans-serif';
-        ctx.fillText(fitText(ctx, spec.subBadge, rightW - 28), rightX + 16, pillY + 26);
-        pillY += 54;
-    } else {
-        pillY += 12;
-    }
+    ctx.fillStyle = gameMode === 'FAKE_ARTIST' ? '#FECACA' : '#BBF7D0';
+    drawRoundedRect(ctx, rightX + 226, artY + 4, 178, 38, 12);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#000000';
+    ctx.font = '800 16px Fredoka, Inter, sans-serif';
+    ctx.fillText(spec.modeLabel, rightX + 242, artY + 28);
 
-    // Player rows (top 4)
+    // Winner Headline + subtitle
+    ctx.fillStyle = '#000000';
+    ctx.font = '900 46px Fredoka, Inter, sans-serif';
+    ctx.fillText(fitText(ctx, spec.title, rightW), rightX, artY + 102);
+
+    ctx.fillStyle = '#4B5563';
+    ctx.font = '700 20px Fredoka, Inter, sans-serif';
+    ctx.fillText(
+        gameMode === 'FAKE_ARTIST' ? 'Master Deceiver' : 'Doodle Champion',
+        rightX,
+        artY + 132
+    );
+
+    // Top 4 Leaderboard rows with rank medals
+    const medalColors = ['#FFEB3B', '#E5E7EB', '#FED7AA', '#FFFFFF'];
+    let rowY = artY + 164;
     for (const row of spec.topPlayers) {
-        ctx.fillStyle = row.isWinner ? '#FEF08A' : '#FFFFFF';
+        ctx.fillStyle = row.isWinner ? '#FEF9C3' : '#FFFFFF';
         ctx.lineWidth = 3.5;
-        drawRoundedRect(ctx, rightX, pillY, rightW, 56, 14);
+        ctx.strokeStyle = '#000000';
+        drawRoundedRect(ctx, rightX, rowY, rightW, 64, 16);
         ctx.fill();
         ctx.stroke();
 
+        // Circular rank badge
+        ctx.fillStyle = medalColors[row.rank - 1] || '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(rightX + 32, rowY + 32, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
         ctx.fillStyle = '#000000';
-        ctx.font = '900 21px Fredoka, Inter, sans-serif';
-        ctx.fillText(`#${row.rank}  ${fitText(ctx, row.name, rightW - 140)}`, rightX + 16, pillY + 35);
+        ctx.textAlign = 'center';
+        ctx.font = '900 17px Fredoka, Inter, sans-serif';
+        ctx.fillText(`${row.rank}`, rightX + 32, rowY + 38);
+
+        ctx.textAlign = 'left';
+        ctx.font = '900 22px Fredoka, Inter, sans-serif';
+        ctx.fillText(fitText(ctx, row.name, rightW - 180), rightX + 64, rowY + 39);
 
         ctx.textAlign = 'right';
-        ctx.font = '900 22px ui-monospace, monospace';
-        ctx.fillText(`${row.score}`, rightX + rightW - 18, pillY + 36);
+        ctx.font = '900 23px ui-monospace, monospace';
+        ctx.fillText(`${row.score} pts`, rightX + rightW - 20, rowY + 39);
         ctx.textAlign = 'left';
 
-        pillY += 66;
+        rowY += 76;
     }
 
-    // Footer watermark
-    ctx.fillStyle = '#4B5563';
-    ctx.font = '700 18px Inter, sans-serif';
-    ctx.fillText(`Play free · ${spec.footerHost}`, artX, cy + ch - 24);
+    // Subtle bottom-right host watermark
+    ctx.fillStyle = '#6B7280';
+    ctx.textAlign = 'right';
+    ctx.font = '700 16px Inter, sans-serif';
+    ctx.fillText(`Play free · ${spec.footerHost}`, rightX + rightW, artY + artSize - 4);
+    ctx.textAlign = 'left';
 
     return new Promise((resolve, reject) => {
         canvas.toBlob(blob => {

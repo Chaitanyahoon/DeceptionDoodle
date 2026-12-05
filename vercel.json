@@ -15,7 +15,19 @@
             ]
         },
         {
-            "source": "/((logo|icon-192|og-image)\\.png)",
+            "source": "/logo.png",
+            "headers": [
+                { "key": "Cache-Control", "value": "public, max-age=86400, s-maxage=604800" }
+            ]
+        },
+        {
+            "source": "/icon-192.png",
+            "headers": [
+                { "key": "Cache-Control", "value": "public, max-age=86400, s-maxage=604800" }
+            ]
+        },
+        {
+            "source": "/og-image.png",
             "headers": [
                 { "key": "Cache-Control", "value": "public, max-age=86400, s-maxage=604800" }
             ]

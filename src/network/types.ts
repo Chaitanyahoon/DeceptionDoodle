@@ -7,6 +7,7 @@ export type { WordCategory, WordChoiceItem, WordDifficulty };
 export interface GameContextState {
     currentState: GameState;
     players: Player[];
+    spectators?: Spectator[];
     timer: number;
     round: number;
     // Turn Logic
@@ -31,6 +32,7 @@ export interface GameContextState {
 export const INITIAL_GAME_STATE: GameContextState = {
     currentState: 'LOBBY',
     players: [],
+    spectators: [],
     timer: 0,
     round: 1,
     prompt: '',
@@ -55,6 +57,13 @@ export interface Player {
     hasSubmittedDrawing: boolean;
     hasVoted: boolean;
     hasGuessed?: boolean;
+    isConnected?: boolean;
+}
+
+export interface Spectator {
+    id: string; // Peer ID
+    name: string;
+    avatarId: string;
     isConnected?: boolean;
 }
 

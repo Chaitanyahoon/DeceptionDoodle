@@ -5,11 +5,25 @@ import type { GameContextState, Player } from '../network/types';
  */
 export const sanitizeStateForPlayer = (state: GameContextState, playerId: string): GameContextState => {
     const isDrawer = playerId === state.currentDrawerId;
+    const isSpectator = Boolean(state.spectators?.some(s => s.id === playerId));
+    const isRevealPhase = state.currentState === 'TURN_RESULTS' || state.currentState === 'RESULTS';
     const sanitizedState: GameContextState = { ...state };
+
+    if (isSpectator) {
+        // Late-joining spectators watch live drawings without seeing active words, hints, or spy roles
+        if (!isRevealPhase) {
+            sanitizedState.fakeArtistId = undefined;
+            sanitizedState.wordChoices = undefined;
+            sanitizedState.wordChoiceMeta = undefined;
+            sanitizedState.wordToGuess = undefined;
+            sanitizedState.prompt = '';
+            sanitizedState.hint = undefined;
+        }
+        return sanitizedState;
+    }
 
     if (state.gameMode === 'FAKE_ARTIST') {
         const isFakeArtist = playerId === state.fakeArtistId;
-        const isRevealPhase = state.currentState === 'TURN_RESULTS' || state.currentState === 'RESULTS';
 
         if (!isRevealPhase) {
             // Only the Fake Artist knows they are the Fake Artist until TURN_RESULTS

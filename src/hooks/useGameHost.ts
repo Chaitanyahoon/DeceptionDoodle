@@ -3,6 +3,7 @@ import { peerManager } from '../network/PeerManager';
 import type {
     GameContextState,
     Player,
+    Spectator,
     ProtocolMessage,
     GameSettings,
     ChatMessage,
@@ -30,6 +31,25 @@ import { v4 as uuidv4 } from 'uuid';
 const RECENT_WORDS_STORAGE_KEY = 'deception-doodle-recent-words';
 const MAX_TRACKED_WORDS = 350;
 const DISCONNECT_GRACE_MS = 5000;
+const MAX_PLAYERS = 16;
+const MAX_SPECTATORS = 24;
+
+const forEachRemoteRecipient = (
+    state: GameContextState,
+    excludeId: string | undefined,
+    fn: (peerId: string) => void
+) => {
+    state.players.forEach(p => {
+        if (p.id !== peerManager.myId && p.id !== excludeId && p.isConnected !== false) {
+            fn(p.id);
+        }
+    });
+    (state.spectators || []).forEach(s => {
+        if (s.id !== peerManager.myId && s.id !== excludeId && s.isConnected !== false) {
+            fn(s.id);
+        }
+    });
+};
 
 const loadRecentWords = (): Set<string> => {
     try {
@@ -183,11 +203,9 @@ export const useGameHost = (
         const MIN_BROADCAST_INTERVAL = 100;
 
         const performBroadcast = () => {
-            state.players.forEach(p => {
-                if (p.id !== peerManager.myId && p.isConnected !== false) {
-                    const sanitizedState = sanitizeStateForPlayer(state, p.id);
-                    peerManager.send(p.id, { type: 'GAME_STATE_UPDATE', payload: sanitizedState });
-                }
+            forEachRemoteRecipient(state, undefined, recipientId => {
+                const sanitizedState = sanitizeStateForPlayer(state, recipientId);
+                peerManager.send(recipientId, { type: 'GAME_STATE_UPDATE', payload: sanitizedState });
             });
             lastBroadcastRef.current = Date.now();
             if (broadcastTimeoutRef.current) {
@@ -209,10 +227,8 @@ export const useGameHost = (
     }, [gameState, enabled, broadcastState]);
 
     const clearAllCanvases = useCallback(() => {
-        stateRef.current.players.forEach(p => {
-            if (p.id !== peerManager.myId && p.isConnected !== false) {
-                peerManager.send(p.id, { type: 'CLEAR_CANVAS', payload: {} });
-            }
+        forEachRemoteRecipient(stateRef.current, undefined, pid => {
+            peerManager.send(pid, { type: 'CLEAR_CANVAS', payload: {} });
         });
         onStrokeReceivedRef.current?.({ type: 'CLEAR' });
     }, []);
@@ -221,10 +237,8 @@ export const useGameHost = (
         const senderId = fromId || peerManager.myId;
         if (fromId && fromId !== stateRef.current.currentDrawerId) return;
 
-        stateRef.current.players.forEach(p => {
-            if (p.id !== peerManager.myId && p.id !== senderId && p.isConnected !== false) {
-                peerManager.send(p.id, { type: 'CLEAR_CANVAS', payload: {} });
-            }
+        forEachRemoteRecipient(stateRef.current, senderId, pid => {
+            peerManager.send(pid, { type: 'CLEAR_CANVAS', payload: {} });
         });
         if (fromId && fromId !== peerManager.myId) {
             onStrokeReceivedRef.current?.({ type: 'CLEAR' });
@@ -237,10 +251,8 @@ export const useGameHost = (
         const safeStroke = validateDrawStroke(stroke);
         if (!safeStroke) return;
 
-        currentState.players.forEach(p => {
-            if (p.id !== peerManager.myId && p.id !== fromId && p.isConnected !== false) {
-                peerManager.send(p.id, { type: 'DRAW_STROKE', payload: safeStroke });
-            }
+        forEachRemoteRecipient(currentState, fromId, pid => {
+            peerManager.send(pid, { type: 'DRAW_STROKE', payload: safeStroke });
         });
         if (fromId !== peerManager.myId) {
             onStrokeReceivedRef.current?.(safeStroke);
@@ -263,10 +275,8 @@ export const useGameHost = (
             timestamp: typeof batch.timestamp === 'number' ? batch.timestamp : Date.now()
         };
 
-        currentState.players.forEach(p => {
-            if (p.id !== peerManager.myId && p.id !== fromId && p.isConnected !== false) {
-                peerManager.send(p.id, { type: 'STROKE_BATCH', payload: safeBatch });
-            }
+        forEachRemoteRecipient(currentState, fromId, pid => {
+            peerManager.send(pid, { type: 'STROKE_BATCH', payload: safeBatch });
         });
         if (fromId !== peerManager.myId) {
             onStrokeReceivedRef.current?.({ type: 'BATCH', batch: safeBatch });
@@ -716,8 +726,8 @@ export const useGameHost = (
         const cleanName = sanitizeName(rawName) || 'Anonymous';
         const safeAvatar = sanitizeAvatarId(playerAvatarId);
         setGameState((prev: GameContextState) => {
-            const existing = prev.players.find(p => p.id === id);
-            if (existing) {
+            const existingPlayer = prev.players.find(p => p.id === id);
+            if (existingPlayer) {
                 return {
                     ...prev,
                     players: prev.players.map(p =>
@@ -733,7 +743,49 @@ export const useGameHost = (
                 };
             }
 
-            if (prev.players.length >= 16) return prev;
+            const existingSpectators = prev.spectators || [];
+            const existingSpec = existingSpectators.find(s => s.id === id);
+            if (existingSpec) {
+                return {
+                    ...prev,
+                    spectators: existingSpectators.map(s =>
+                        s.id === id
+                            ? {
+                                ...s,
+                                isConnected: true,
+                                name: cleanName || s.name,
+                                avatarId: playerAvatarId ? safeAvatar : s.avatarId
+                            }
+                            : s
+                    )
+                };
+            }
+
+            // Late arrivals (or overflow beyond MAX_PLAYERS) enter read-only Spectator Mode
+            if (!isHostPlayer && (prev.currentState !== 'LOBBY' || prev.players.length >= MAX_PLAYERS)) {
+                if (existingSpectators.length >= MAX_SPECTATORS) return prev;
+                const newSpectator: Spectator = {
+                    id,
+                    name: cleanName,
+                    avatarId: safeAvatar,
+                    isConnected: true
+                };
+                return {
+                    ...prev,
+                    spectators: [...existingSpectators, newSpectator],
+                    chatMessages: [
+                        ...prev.chatMessages,
+                        {
+                            id: String(Date.now()),
+                            playerId: 'SYSTEM',
+                            playerName: 'System',
+                            text: `${cleanName} joined as spectator.`,
+                            type: 'SYSTEM',
+                            timestamp: Date.now()
+                        }
+                    ]
+                };
+            }
 
             const newPlayer: Player = {
                 id,
@@ -749,7 +801,7 @@ export const useGameHost = (
         });
 
         if (!isHostPlayer) {
-            // Force-push latest state and canvas snapshot so reconnecting tabs always resync
+            // Force-push latest sanitized state and canvas snapshot so late/reconnecting peers sync immediately
             setTimeout(() => {
                 const latest = stateRef.current;
                 peerManager.send(id, {
@@ -777,6 +829,15 @@ export const useGameHost = (
     }, [enabled, myName, myAvatarId, addPlayer]);
 
     const finalizeDisconnect = useCallback((peerId: string) => {
+        const currentSpectators = stateRef.current.spectators || [];
+        if (currentSpectators.some(s => s.id === peerId)) {
+            setGameState(prev => ({
+                ...prev,
+                spectators: (prev.spectators || []).filter(s => s.id !== peerId)
+            }));
+            return;
+        }
+
         const disconnectedPlayer = stateRef.current.players.find(p => p.id === peerId);
         if (!disconnectedPlayer || disconnectedPlayer.isConnected === false) return;
 
@@ -809,8 +870,13 @@ export const useGameHost = (
     }, [startTurnResults]);
 
     const handleDisconnect = useCallback((peerId: string) => {
-        const disconnectedPlayer = stateRef.current.players.find(p => p.id === peerId);
-        if (!disconnectedPlayer || disconnectedPlayer.isConnected === false) return;
+        const isActivePlayer = stateRef.current.players.some(
+            p => p.id === peerId && p.isConnected !== false
+        );
+        const isActiveSpectator = (stateRef.current.spectators || []).some(
+            s => s.id === peerId && s.isConnected !== false
+        );
+        if (!isActivePlayer && !isActiveSpectator) return;
         if (disconnectGraceTimersRef.current.has(peerId)) return;
 
         // Allow brief mobile app-switches / ICE restarts to recover without disrupting the turn
@@ -835,18 +901,35 @@ export const useGameHost = (
         lastFakeArtistRef.current = undefined;
         currentRoundRef.current = 1;
 
-        const connectedIds = stateRef.current.players
-            .filter(p => p.isConnected !== false)
-            .map(p => p.id);
-        drawerQueueRef.current = buildClassicDrawerQueue(connectedIds, 1);
-
-        const resetPlayers = stateRef.current.players.map(p => ({
+        const basePlayers = stateRef.current.players.map(p => ({
             ...p,
             score: 0,
             hasGuessed: false,
             hasVoted: false,
             hasSubmittedDrawing: false
         }));
+
+        // Promote active spectators into the new match up to MAX_PLAYERS
+        const openSlots = Math.max(0, MAX_PLAYERS - basePlayers.length);
+        const activeSpectators = (stateRef.current.spectators || []).filter(s => s.isConnected !== false);
+        const promotedSpectators: Player[] = activeSpectators.slice(0, openSlots).map(s => ({
+            id: s.id,
+            name: s.name,
+            avatarId: s.avatarId,
+            isHost: false,
+            score: 0,
+            hasSubmittedDrawing: false,
+            hasVoted: false,
+            hasGuessed: false,
+            isConnected: true
+        }));
+        const remainingSpectators = activeSpectators.slice(openSlots);
+
+        const resetPlayers = [...basePlayers, ...promotedSpectators];
+        const connectedIds = resetPlayers
+            .filter(p => p.isConnected !== false)
+            .map(p => p.id);
+        drawerQueueRef.current = buildClassicDrawerQueue(connectedIds, 1);
 
         const nextBaseState: GameContextState = {
             ...stateRef.current,
@@ -863,6 +946,7 @@ export const useGameHost = (
             hint: undefined,
             roundSummary: undefined,
             players: resetPlayers,
+            spectators: remainingSpectators,
             chatMessages: [
                 ...stateRef.current.chatMessages,
                 {
@@ -1025,7 +1109,8 @@ export const useGameHost = (
         const safeAvatar = sanitizeAvatarId(newAvatarId);
         setGameState(prev => ({
             ...prev,
-            players: prev.players.map(p => (p.id === playerId ? { ...p, avatarId: safeAvatar } : p))
+            players: prev.players.map(p => (p.id === playerId ? { ...p, avatarId: safeAvatar } : p)),
+            spectators: (prev.spectators || []).map(s => (s.id === playerId ? { ...s, avatarId: safeAvatar } : s))
         }));
     };
 
@@ -1059,14 +1144,24 @@ export const useGameHost = (
     };
 
     const handleData = useCallback(({ peerId, data }: { peerId: string; data: ProtocolMessage }) => {
+        const isSpectator = Boolean(stateRef.current.spectators?.some(s => s.id === peerId));
+
         switch (data.type) {
             case 'PING': {
                 clearDisconnectGrace(peerId);
                 const sender = stateRef.current.players.find(p => p.id === peerId);
+                const specSender = (stateRef.current.spectators || []).find(s => s.id === peerId);
                 if (sender && sender.isConnected === false) {
                     setGameState(prev => ({
                         ...prev,
                         players: prev.players.map(p => (p.id === peerId ? { ...p, isConnected: true } : p))
+                    }));
+                } else if (specSender && specSender.isConnected === false) {
+                    setGameState(prev => ({
+                        ...prev,
+                        spectators: (prev.spectators || []).map(s =>
+                            s.id === peerId ? { ...s, isConnected: true } : s
+                        )
                     }));
                 }
                 peerManager.send(peerId, { type: 'PONG', payload: {} });
@@ -1075,20 +1170,28 @@ export const useGameHost = (
             case 'JOIN_REQUEST':
                 addPlayer(peerId, data.payload.name, false, data.payload.avatarId);
                 break;
+            case 'AVATAR_UPDATE':
+                handleAvatarUpdate(peerId, data.payload.avatarId);
+                break;
             case 'SUBMIT_DRAWING':
+                if (isSpectator) break;
                 handleDrawingSubmission(peerId, data.payload);
                 break;
             case 'SUBMIT_VOTE':
+                if (isSpectator) break;
                 handleVote(peerId, data.payload);
                 break;
             case 'CHAT_MESSAGE':
+                if (isSpectator) break;
                 handleChatMessage({ ...data.payload, playerId: peerId });
                 break;
             case 'SELECT_WORD':
+                if (isSpectator) break;
                 handleWordSelectionRef.current(peerId, data.payload);
                 break;
             case 'END_TURN':
                 if (
+                    !isSpectator &&
                     peerId === stateRef.current.currentDrawerId &&
                     stateRef.current.currentState === 'DRAWING' &&
                     stateRef.current.gameMode === 'FAKE_ARTIST'
@@ -1098,41 +1201,32 @@ export const useGameHost = (
                 }
                 break;
             case 'DRAW_STROKE':
-                broadcastStroke(peerId, data.payload);
+                if (!isSpectator) broadcastStroke(peerId, data.payload);
                 break;
             case 'STROKE_BATCH':
-                broadcastStrokeBatch(peerId, data.payload);
-                break;
-            case 'AVATAR_UPDATE':
-                handleAvatarUpdate(peerId, data.payload.avatarId);
+                if (!isSpectator) broadcastStrokeBatch(peerId, data.payload);
                 break;
             case 'CLEAR_CANVAS':
-                broadcastClear(peerId);
+                if (!isSpectator) broadcastClear(peerId);
                 break;
             case 'UNDO_STROKE':
-                if (peerId !== stateRef.current.currentDrawerId) break;
-                stateRef.current.players.forEach((p: Player) => {
-                    if (p.id !== peerManager.myId && p.id !== peerId && p.isConnected !== false) {
-                        peerManager.send(p.id, { type: 'UNDO_STROKE', payload: {} });
-                    }
+                if (isSpectator || peerId !== stateRef.current.currentDrawerId) break;
+                forEachRemoteRecipient(stateRef.current, peerId, pid => {
+                    peerManager.send(pid, { type: 'UNDO_STROKE', payload: {} });
                 });
                 onStrokeReceivedRef.current?.({ type: 'UNDO' });
                 break;
             case 'REDO_STROKE':
-                if (peerId !== stateRef.current.currentDrawerId) break;
-                stateRef.current.players.forEach((p: Player) => {
-                    if (p.id !== peerManager.myId && p.id !== peerId && p.isConnected !== false) {
-                        peerManager.send(p.id, { type: 'REDO_STROKE', payload: {} });
-                    }
+                if (isSpectator || peerId !== stateRef.current.currentDrawerId) break;
+                forEachRemoteRecipient(stateRef.current, peerId, pid => {
+                    peerManager.send(pid, { type: 'REDO_STROKE', payload: {} });
                 });
                 onStrokeReceivedRef.current?.({ type: 'REDO' });
                 break;
             case 'STROKE_START':
-                if (peerId !== stateRef.current.currentDrawerId) break;
-                stateRef.current.players.forEach((p: Player) => {
-                    if (p.id !== peerManager.myId && p.id !== peerId && p.isConnected !== false) {
-                        peerManager.send(p.id, { type: 'STROKE_START', payload: {} });
-                    }
+                if (isSpectator || peerId !== stateRef.current.currentDrawerId) break;
+                forEachRemoteRecipient(stateRef.current, peerId, pid => {
+                    peerManager.send(pid, { type: 'STROKE_START', payload: {} });
                 });
                 onStrokeReceivedRef.current?.({ type: 'START' });
                 break;
@@ -1175,24 +1269,18 @@ export const useGameHost = (
         updateAvatar: (avatarId: string) => handleAvatarUpdate(peerManager.myId || 'host', avatarId),
         broadcastClear: () => broadcastClear(),
         broadcastUndo: () => {
-            stateRef.current.players.forEach(p => {
-                if (p.id !== peerManager.myId && p.isConnected !== false) {
-                    peerManager.send(p.id, { type: 'UNDO_STROKE', payload: {} });
-                }
+            forEachRemoteRecipient(stateRef.current, undefined, pid => {
+                peerManager.send(pid, { type: 'UNDO_STROKE', payload: {} });
             });
         },
         broadcastRedo: () => {
-            stateRef.current.players.forEach(p => {
-                if (p.id !== peerManager.myId && p.isConnected !== false) {
-                    peerManager.send(p.id, { type: 'REDO_STROKE', payload: {} });
-                }
+            forEachRemoteRecipient(stateRef.current, undefined, pid => {
+                peerManager.send(pid, { type: 'REDO_STROKE', payload: {} });
             });
         },
         broadcastStrokeStart: () => {
-            stateRef.current.players.forEach(p => {
-                if (p.id !== peerManager.myId && p.isConnected !== false) {
-                    peerManager.send(p.id, { type: 'STROKE_START', payload: {} });
-                }
+            forEachRemoteRecipient(stateRef.current, undefined, pid => {
+                peerManager.send(pid, { type: 'STROKE_START', payload: {} });
             });
         }
     };

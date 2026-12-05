@@ -9,9 +9,17 @@ interface ChatPanelProps {
     myPlayerId: string;
     drawerId?: string; // To disable guessing if you are drawing
     hint?: string;
+    isSpectator?: boolean;
 }
 
-const ChatPanel: React.FC<ChatPanelProps> = ({ messages, onSendMessage, myPlayerId, drawerId, hint }) => {
+const ChatPanel: React.FC<ChatPanelProps> = ({
+    messages,
+    onSendMessage,
+    myPlayerId,
+    drawerId,
+    hint,
+    isSpectator = false
+}) => {
     const [input, setInput] = useState('');
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -24,13 +32,14 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ messages, onSendMessage, myPlayer
     }, [messages]);
 
     const isDrawer = drawerId === myPlayerId;
-    const hintMeta = !isDrawer ? getHintMeta(hint) : null;
+    const isReadOnly = isDrawer || isSpectator;
+    const hintMeta = !isReadOnly ? getHintMeta(hint) : null;
     const typedLength = input.trim().length;
     const targetLength = hint?.length ?? 0;
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!input.trim() || isDrawer) return;
+        if (!input.trim() || isReadOnly) return;
         onSendMessage(input.trim());
         setInput('');
     };
@@ -90,12 +99,18 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ messages, onSendMessage, myPlayer
                         type="text"
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
-                        placeholder={isDrawer ? "Drawing mode: chat is paused" : "Type your guess here..."}
+                        placeholder={
+                            isSpectator
+                                ? 'Spectating: chat is read-only'
+                                : isDrawer
+                                  ? 'Drawing mode: chat is paused'
+                                  : 'Type your guess here...'
+                        }
                         className={`w-full bg-white border-2 border-black rounded-xl py-3 pl-4 ${
                             hintMeta ? 'pr-24' : 'pr-12'
-                        } text-black placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-purple-200 shadow-[2px_2px_0px_#000] ${isDrawer ? 'opacity-60 cursor-not-allowed' : 'opacity-100'}`}
-                        disabled={isDrawer}
-                        aria-disabled={isDrawer}
+                        } text-black placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-purple-200 shadow-[2px_2px_0px_#000] ${isReadOnly ? 'opacity-60 cursor-not-allowed' : 'opacity-100'}`}
+                        disabled={isReadOnly}
+                        aria-disabled={isReadOnly}
                     />
                     {hintMeta && (
                         <span
@@ -111,8 +126,8 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ messages, onSendMessage, myPlayer
                     )}
                     <button
                         type="submit"
-                        disabled={isDrawer}
-                        aria-disabled={isDrawer}
+                        disabled={isReadOnly}
+                        aria-disabled={isReadOnly}
                         aria-label="Send message"
                         className="absolute right-2 top-1/2 -translate-y-1/2 btn-icon btn-primary"
                     >

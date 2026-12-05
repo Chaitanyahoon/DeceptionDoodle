@@ -547,7 +547,13 @@ const GameRoom = () => {
         );
     }
 
-    const showBlockingLoad = !isInitialized || (!isHost && connectionStatus === 'connecting' && gameState.players.length === 0);
+    const isSpectator = !isHost && Boolean(gameState.spectators?.some(s => s.id === peerId));
+    const isJoinedInRoom =
+        gameState.players.some(p => p.id === peerId) ||
+        Boolean(gameState.spectators?.some(s => s.id === peerId));
+    const isActiveDrawTurn =
+        gameState.currentState === 'WORD_SELECTION' || gameState.currentState === 'DRAWING';
+    const showBlockingLoad = !isInitialized || (!isHost && connectionStatus === 'connecting' && !isJoinedInRoom);
 
     // Case 1: Blocking Load (First time or critical)
     if (showBlockingLoad) {
@@ -584,31 +590,48 @@ const GameRoom = () => {
                         </div>
 
                         <div className="flex lg:hidden items-center gap-1.5 text-xs font-black truncate">
-                            <span className="bg-gray-100 border-2 border-black px-2 py-0.5 rounded-lg">
-                                R{gameState.round}/{gameState.settings.rounds}
-                            </span>
+                            {gameState.currentState !== 'LOBBY' && (
+                                <span className="bg-gray-100 border-2 border-black px-2 py-0.5 rounded-lg">
+                                    R{gameState.round}/{gameState.settings.rounds}
+                                </span>
+                            )}
                             <span className="text-gray-700 truncate">
                                 {gameState.gameMode === 'FAKE_ARTIST' ? 'Fake Artist' : 'Classic'}
                             </span>
+                            {isSpectator && (
+                                <span className="bg-blue-100 border-2 border-black px-2 py-0.5 rounded-lg text-[10px]">
+                                    Spectating
+                                </span>
+                            )}
                         </div>
 
                         <div className="hidden lg:flex items-center gap-3 ml-2">
-                            <span className="text-xs font-black bg-gray-100 border-2 border-black px-2.5 py-1 rounded-lg">
-                                Round {gameState.round}/{gameState.settings.rounds}
-                            </span>
+                            {gameState.currentState !== 'LOBBY' && (
+                                <span className="text-xs font-black bg-gray-100 border-2 border-black px-2.5 py-1 rounded-lg">
+                                    Round {gameState.round}/{gameState.settings.rounds}
+                                </span>
+                            )}
                             <span className={`text-xs font-black border-2 border-black px-2.5 py-1 rounded-lg ${
                                 gameState.gameMode === 'FAKE_ARTIST' ? 'bg-red-100 text-red-900' : 'bg-green-100 text-green-900'
                             }`}>
                                 {gameState.gameMode === 'FAKE_ARTIST' ? 'Fake Artist' : 'Classic'}
                             </span>
-                            {gameState.category && gameState.category !== 'Mix' && (
+                            {gameState.category && gameState.category !== 'Mix' && isActiveDrawTurn && (
                                 <span className="text-xs font-black bg-blue-100 border-2 border-black px-2.5 py-1 rounded-lg text-black">
                                     Topic: {gameState.category}
                                 </span>
                             )}
-                            <span className="text-sm font-black text-black">
-                                Drawer: {gameState.players.find(p => p.id === gameState.currentDrawerId)?.name || 'Waiting'}
-                            </span>
+                            {isActiveDrawTurn && (
+                                <span className="text-sm font-black text-black">
+                                    Drawer: {gameState.players.find(p => p.id === gameState.currentDrawerId)?.name || 'Waiting'}
+                                </span>
+                            )}
+                            {isSpectator && (
+                                <span className="inline-flex items-center gap-1 text-xs font-black bg-blue-100 border-2 border-black px-2.5 py-1 rounded-lg text-black">
+                                    <Eye className="w-3.5 h-3.5" />
+                                    Spectator
+                                </span>
+                            )}
                         </div>
                     </div>
 
@@ -657,7 +680,8 @@ const GameRoom = () => {
                 <div className={`${mobileTab === 'PLAYERS' ? 'absolute inset-3 z-40 bg-white rounded-2xl overflow-auto' : 'hidden'} lg:block lg:relative lg:w-60 xl:w-64 lg:border-r-[3px] lg:border-black lg:p-3 z-10 shrink-0`}>
                     <PlayerList
                         players={gameState.players}
-                        currentDrawerId={gameState.currentDrawerId}
+                        spectators={gameState.spectators}
+                        currentDrawerId={isActiveDrawTurn ? gameState.currentDrawerId : undefined}
                         myId={peerId}
                     />
                 </div>
@@ -935,7 +959,14 @@ const GameRoom = () => {
                                 {/* Game Status, Role Clue & Hints - Outside canvas */}
                                 <div className="px-3 sm:px-4 pt-2 pb-1 flex flex-col items-center gap-1.5">
                                     <div className="flex justify-center items-center gap-2 sm:gap-3 flex-wrap">
-                                        {gameState.currentState === 'DRAWING' && (
+                                        {gameState.currentState === 'DRAWING' && isSpectator ? (
+                                            <div className="bg-blue-100 border-[3px] border-black px-4 sm:px-5 py-1.5 rounded-full shadow-cartoon-sm flex items-center gap-2">
+                                                <Eye className="w-4 h-4 text-black shrink-0" />
+                                                <span className="text-xs sm:text-sm font-black text-black">
+                                                    Spectator Mode · Watching Live (you&apos;ll join next match)
+                                                </span>
+                                            </div>
+                                        ) : gameState.currentState === 'DRAWING' && (
                                             <div className={`${peerId === gameState.fakeArtistId ? 'bg-red-100 border-red-500' : 'bg-yellow-100 border-black'} border-[3px] px-4 sm:px-5 py-1.5 rounded-full shadow-cartoon-sm flex flex-col items-center min-w-[160px] animate-in slide-in-from-top-4`}>
                                                 <span className={`text-[11px] font-bold ${peerId === gameState.fakeArtistId ? 'text-red-800' : 'text-gray-700'} leading-none mb-1`}>
                                                     {peerId === gameState.fakeArtistId
@@ -953,7 +984,8 @@ const GameRoom = () => {
                                                 </span>
                                             </div>
                                         )}
-                                        {gameState.currentState === 'DRAWING' &&
+                                        {!isSpectator &&
+                                            gameState.currentState === 'DRAWING' &&
                                             gameState.gameMode === 'FAKE_ARTIST' &&
                                             peerId === gameState.currentDrawerId && (
                                                 <button
@@ -967,6 +999,7 @@ const GameRoom = () => {
                                             )}
                                         {(() => {
                                             const hintMeta =
+                                                !isSpectator &&
                                                 gameState.currentState === 'DRAWING' &&
                                                 gameState.gameMode === 'CLASSIC' &&
                                                 peerId !== gameState.currentDrawerId
@@ -1045,13 +1078,20 @@ const GameRoom = () => {
                                         }}
                                         onStrokeStart={() => isHost ? hostLogic.broadcastStrokeStart() : clientLogic.sendStrokeStart()}
                                         onUnmountSnapshot={handleCanvasUnmountSnapshot}
-                                        isAdmin={peerId !== gameState.currentDrawerId || gameState.currentState !== 'DRAWING'}
+                                        isAdmin={isSpectator || peerId !== gameState.currentDrawerId || gameState.currentState !== 'DRAWING'}
                                     />
                                 </div>
 
-                                {/* Fake Artist Voting Overlay with Canvas Inspection Mode */}
+                                {/* Fake Artist Voting Overlay with Canvas Inspection Mode (Spectators watch canvas uninterrupted) */}
                                 {gameState.currentState === 'GUESSING' && gameState.gameMode === 'FAKE_ARTIST' && (
-                                    isInspectingVoteCanvas ? (
+                                    isSpectator ? (
+                                        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 bg-white border-[3px] border-black px-4 py-2 rounded-full shadow-cartoon">
+                                            <Eye className="w-4 h-4 text-black shrink-0" />
+                                            <span className="text-xs font-black text-black">
+                                                Players voting for the Fake Artist · {gameState.timer}s
+                                            </span>
+                                        </div>
+                                    ) : isInspectingVoteCanvas ? (
                                         <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 bg-white border-[3px] border-black px-4 py-2 rounded-full shadow-cartoon">
                                             <span className="text-xs font-black text-black">
                                                 Inspecting Drawing · {gameState.timer}s
@@ -1102,7 +1142,7 @@ const GameRoom = () => {
                                 )}
 
                                 {/* Mobile Quick Guess Bar - Lets phone guessers type while watching the canvas */}
-                                {gameState.currentState === 'DRAWING' && peerId !== gameState.currentDrawerId && (
+                                {!isSpectator && gameState.currentState === 'DRAWING' && peerId !== gameState.currentDrawerId && (
                                     <form
                                         onSubmit={(e) => {
                                             e.preventDefault();
@@ -1235,7 +1275,9 @@ const GameRoom = () => {
                         onSendMessage={handleSendMessage}
                         myPlayerId={peerId}
                         drawerId={gameState.currentDrawerId}
+                        isSpectator={isSpectator}
                         hint={
+                            !isSpectator &&
                             gameState.currentState === 'DRAWING' &&
                             gameState.gameMode === 'CLASSIC' &&
                             peerId !== gameState.currentDrawerId
