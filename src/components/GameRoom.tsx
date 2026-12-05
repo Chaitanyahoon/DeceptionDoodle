@@ -486,7 +486,9 @@ const GameRoom = () => {
 
     const [hasCopied, setHasCopied] = useState(false);
     const [quickGuess, setQuickGuess] = useState('');
-    const [isInspectingVoteCanvas, setIsInspectingVoteCanvas] = useState(false);
+    const [inspectVoteKey, setInspectVoteKey] = useState<string | null>(null);
+    const currentInspectVoteKey = `${currentMatchKey}-${gameState.round}-${gameState.currentState}`;
+    const isInspectingVoteCanvas = gameState.currentState === 'GUESSING' && inspectVoteKey === currentInspectVoteKey;
     const canvasRef = useRef<CanvasRef>(null);
 
     // Drawing State
@@ -1140,7 +1142,7 @@ const GameRoom = () => {
                                                 </span>
                                                 <button
                                                     type="button"
-                                                    onClick={() => setIsInspectingVoteCanvas(false)}
+                                                    onClick={() => setInspectVoteKey(null)}
                                                     className="bg-primary text-black border-2 border-black px-3 py-1 rounded-full text-xs font-black inline-flex items-center gap-1 shadow-cartoon-sm"
                                                 >
                                                     <Vote className="w-3.5 h-3.5" />
@@ -1165,7 +1167,7 @@ const GameRoom = () => {
                                                         category={gameState.category}
                                                         wordReminder={gameState.wordToGuess || gameState.prompt}
                                                         isFakeArtist={peerId === gameState.fakeArtistId}
-                                                        onPeekCanvas={() => setIsInspectingVoteCanvas(true)}
+                                                        onPeekCanvas={() => setInspectVoteKey(currentInspectVoteKey)}
                                                         onVote={(targetId) => isHost ? hostLogic.submitVote(targetId) : clientLogic.submitVote(targetId)}
                                                     />
                                                 </div>
