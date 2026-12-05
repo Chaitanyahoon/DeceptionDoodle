@@ -171,27 +171,50 @@ const GameRoom = () => {
         navigate('/');
     };
 
-    const handleRemoteStroke = (stroke: StrokeAction) => {
-        if (canvasRef.current) {
-            if ('type' in stroke) {
-                if (stroke.type === 'UNDO') {
-                    canvasRef.current.undo();
-                } else if (stroke.type === 'REDO') {
-                    canvasRef.current.redo();
-                } else if (stroke.type === 'START') {
-                    canvasRef.current.saveHistory();
-                } else if (stroke.type === 'CLEAR') {
-                    canvasRef.current.clear(true);
-                } else if (stroke.type === 'SYNC') {
-                    canvasRef.current.loadImage(stroke.dataUrl);
-                } else if (stroke.type === 'BATCH') {
-                    canvasRef.current.drawRemoteBatch(stroke.batch);
-                }
-            } else {
-                canvasRef.current.drawRemoteStroke(stroke);
+    const canvasRef = useRef<CanvasRef>(null);
+    const pendingRemoteStrokesRef = useRef<StrokeAction[]>([]);
+
+    const applyStrokeAction = useCallback((target: CanvasRef, stroke: StrokeAction) => {
+        if ('type' in stroke) {
+            if (stroke.type === 'UNDO') {
+                target.undo();
+            } else if (stroke.type === 'REDO') {
+                target.redo();
+            } else if (stroke.type === 'START') {
+                target.saveHistory();
+            } else if (stroke.type === 'CLEAR') {
+                target.clear(true);
+            } else if (stroke.type === 'SYNC') {
+                target.loadImage(stroke.dataUrl);
+            } else if (stroke.type === 'BATCH') {
+                target.drawRemoteBatch(stroke.batch);
             }
+        } else {
+            target.drawRemoteStroke(stroke);
         }
-    };
+    }, []);
+
+    const flushPendingRemoteStrokes = useCallback(() => {
+        if (canvasRef.current && pendingRemoteStrokesRef.current.length > 0) {
+            const queued = pendingRemoteStrokesRef.current.splice(0);
+            queued.forEach(action => applyStrokeAction(canvasRef.current!, action));
+        }
+    }, [applyStrokeAction]);
+
+    const handleRemoteStroke = useCallback((stroke: StrokeAction) => {
+        if (canvasRef.current) {
+            applyStrokeAction(canvasRef.current, stroke);
+            return;
+        }
+        // Buffer mid-round SYNC/strokes arriving while GameCanvas is mounting
+        if ('type' in stroke && (stroke.type === 'SYNC' || stroke.type === 'CLEAR')) {
+            pendingRemoteStrokesRef.current = [stroke];
+            return;
+        }
+        if (pendingRemoteStrokesRef.current.length < 200) {
+            pendingRemoteStrokesRef.current.push(stroke);
+        }
+    }, [applyStrokeAction]);
 
     // Host Logic
     const isHost = peerId === roomId;
@@ -426,6 +449,7 @@ const GameRoom = () => {
             const wasDrawingView = prevPhase === 'DRAWING' || prevPhase === 'GUESSING';
             const isDrawingView = nextPhase === 'DRAWING' || nextPhase === 'GUESSING';
             if (wasDrawingView && !isDrawingView) {
+                pendingRemoteStrokesRef.current = [];
                 const dataUrl = canvasRef.current?.hasInk?.()
                     ? canvasRef.current.exportImage()
                     : pendingUnmountDataUrlRef.current;
@@ -433,6 +457,8 @@ const GameRoom = () => {
                 if (dataUrl) {
                     recordTurnArtwork(dataUrl, gameState, currentMatchKey);
                 }
+            } else if (nextPhase === 'LOBBY' || nextPhase === 'WORD_SELECTION' || nextPhase === 'RESULTS') {
+                pendingRemoteStrokesRef.current = [];
             }
 
             prevPhaseRef.current = nextPhase;
@@ -489,7 +515,6 @@ const GameRoom = () => {
     const [inspectVoteKey, setInspectVoteKey] = useState<string | null>(null);
     const currentInspectVoteKey = `${currentMatchKey}-${gameState.round}-${gameState.currentState}`;
     const isInspectingVoteCanvas = gameState.currentState === 'GUESSING' && inspectVoteKey === currentInspectVoteKey;
-    const canvasRef = useRef<CanvasRef>(null);
 
     // Drawing State
     const [drawingColor, setDrawingColor] = useState('#000000');
@@ -1107,6 +1132,7 @@ const GameRoom = () => {
                                         }}
                                         onStrokeStart={() => isHost ? hostLogic.broadcastStrokeStart() : clientLogic.sendStrokeStart()}
                                         onUnmountSnapshot={handleCanvasUnmountSnapshot}
+                                        onReady={flushPendingRemoteStrokes}
                                         isAdmin={isSpectator || peerId !== gameState.currentDrawerId || gameState.currentState !== 'DRAWING'}
                                     />
                                 </div>

@@ -12,6 +12,7 @@ interface GameCanvasProps {
     onStrokeStart?: () => void;
     onPickColor?: (hex: string) => void;
     onUnmountSnapshot?: (dataUrl: string) => void;
+    onReady?: () => void;
 }
 
 // Internal fixed resolution for coordinate synchronization
@@ -31,7 +32,8 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
     onStrokeBatch,
     onStrokeStart,
     onPickColor,
-    onUnmountSnapshot
+    onUnmountSnapshot,
+    onReady
 }, ref) => {
     const isEraser = tool === 'eraser';
     const isFillMode = tool === 'fill';
@@ -55,10 +57,15 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
     const cursorRef = useRef<HTMLDivElement>(null);
     const hasInkRef = useRef(false);
     const onUnmountSnapshotRef = useRef(onUnmountSnapshot);
+    const onReadyRef = useRef(onReady);
 
     useEffect(() => {
         onUnmountSnapshotRef.current = onUnmountSnapshot;
     }, [onUnmountSnapshot]);
+
+    useEffect(() => {
+        onReadyRef.current = onReady;
+    }, [onReady]);
 
     // Initialize Offscreen Canvas
     useEffect(() => {
@@ -122,6 +129,10 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
                 syncRafRef.current = null;
             }
         };
+    }, []);
+
+    useEffect(() => {
+        onReadyRef.current?.();
     }, []);
 
     // Sync context styles
