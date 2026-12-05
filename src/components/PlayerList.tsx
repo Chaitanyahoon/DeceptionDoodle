@@ -1,5 +1,5 @@
 // import { motion, AnimatePresence } from 'framer-motion';
-import { Pencil, CheckCircle, Eye } from 'lucide-react';
+import { Pencil, CheckCircle, Crown, Eye } from 'lucide-react';
 import type { Player, Spectator } from '../network/types';
 import { getAvatarById } from '../data/avatars';
 
@@ -34,7 +34,7 @@ const PlayerList = ({ players, spectators = [], currentDrawerId, myId }: PlayerL
                             key={player.id}
                             role="listitem"
                             aria-current={isDrawer ? 'true' : undefined}
-                            className={`flex items-center gap-2.5 p-2 rounded-xl transition-colors
+                            className={`flex items-center gap-2 p-1.5 rounded-xl transition-colors
                                 ${isDrawer
                                     ? 'bg-yellow-50 dark:bg-yellow-500/15 border-2 border-yellow-500 shadow-[3px_3px_0px_#F59E0B]'
                                     : player.hasGuessed
@@ -42,13 +42,13 @@ const PlayerList = ({ players, spectators = [], currentDrawerId, myId }: PlayerL
                                       : 'bg-white dark:bg-slate-800/80 border-2 border-transparent hover:border-gray-100 dark:hover:border-slate-600'}`}
                         >
                             {/* Rank */}
-                            <div className={`font-black text-sm w-4 text-center shrink-0 ${rankColor}`}>
+                            <div className={`font-black text-xs w-3.5 text-center shrink-0 ${rankColor}`}>
                                 {index + 1}
                             </div>
 
                             {/* Avatar */}
                             <div className="relative shrink-0">
-                                <div className={`w-10 h-10 rounded-full border-2 border-black dark:border-slate-500 bg-white dark:bg-slate-800 overflow-hidden flex items-center justify-center p-0.5 ${isMe ? 'ring-2 ring-indigo-300 dark:ring-sky-400' : ''} ${isDrawer ? 'ring-2 ring-yellow-400' : ''}`}>
+                                <div className={`w-9 h-9 rounded-full border-2 border-black dark:border-slate-500 bg-white dark:bg-slate-800 overflow-hidden flex items-center justify-center p-0.5 ${isMe ? 'ring-2 ring-indigo-300 dark:ring-sky-400' : ''} ${isDrawer ? 'ring-2 ring-yellow-400' : ''}`}>
                                     {avatar ? avatar.component : <div className="bg-gray-200 dark:bg-slate-700 w-full h-full rounded-full" />}
                                 </div>
                                 {player.isConnected === false && (
@@ -61,6 +61,11 @@ const PlayerList = ({ players, spectators = [], currentDrawerId, myId }: PlayerL
                             {/* Info */}
                             <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-1 min-w-0">
+                                    {player.isHost && (
+                                        <span title="Room Host" className="shrink-0 text-amber-500" aria-label="Host">
+                                            <Crown className="w-3.5 h-3.5 fill-amber-300" />
+                                        </span>
+                                    )}
                                     <span className={`text-sm font-bold truncate ${isMe ? 'text-indigo-600 dark:text-sky-300' : 'text-black dark:text-slate-100'}`}>
                                         {player.name}
                                     </span>
@@ -83,12 +88,9 @@ const PlayerList = ({ players, spectators = [], currentDrawerId, myId }: PlayerL
                                 </div>
                             </div>
 
-                            {/* Status Indicators */}
-                            <div className="flex flex-col gap-1 items-end">
-                                {player.hasGuessed && (
-                                    <CheckCircle className="w-5 h-5 text-green-500 fill-current" />
-                                )}
-                            </div>
+                            {player.hasGuessed && (
+                                <CheckCircle className="w-4 h-4 text-green-500 fill-current shrink-0" />
+                            )}
                         </div>
                     );
                 })}

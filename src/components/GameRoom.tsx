@@ -8,7 +8,7 @@ import GameCanvas from './GameCanvas';
 import type { CanvasRef, DrawingTool, GameContextState, GameSettings, StrokeAction } from '../network/types';
 import ResultsView from './ResultsView';
 import VotingPanel from './VotingPanel';
-import { Clock, Copy, Volume2, VolumeX, LogOut, Send, Check, Vote, Eye, EyeOff } from 'lucide-react';
+import { Clock, Copy, Volume2, VolumeX, LogOut, Send, Check, Crown, Vote, Eye, EyeOff } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import RoomSettingsForm from './RoomSettingsForm';
 import ThemeToggle from './ThemeToggle';
@@ -518,7 +518,7 @@ const GameRoom = () => {
 
     // Drawing State
     const [drawingColor, setDrawingColor] = useState('#000000');
-    const [brushSize, setBrushSize] = useState(5);
+    const [brushSize, setBrushSize] = useState(4);
     const [drawingTool, setDrawingTool] = useState<DrawingTool>('brush');
 
     const { showToast } = useToast();
@@ -830,7 +830,7 @@ const GameRoom = () => {
             <div className="flex-1 flex overflow-hidden relative min-h-0">
 
                 {/* LEFT SIDEBAR - PLAYERS (Desktop >=1024px: Always Visible, Mobile/Tablet: Tab) */}
-                <div className={`${mobileTab === 'PLAYERS' ? 'absolute inset-3 z-40 bg-white dark:bg-[#162036] rounded-2xl overflow-auto' : 'hidden'} lg:block lg:relative lg:w-60 xl:w-64 lg:border-r-[3px] lg:border-black dark:lg:border-slate-600 lg:p-3 z-10 shrink-0`}>
+                <div className={`${mobileTab === 'PLAYERS' ? 'absolute inset-3 z-40 bg-white dark:bg-[#162036] rounded-2xl overflow-auto' : 'hidden'} lg:block lg:relative lg:w-64 xl:w-72 lg:border-r-[3px] lg:border-black dark:lg:border-slate-600 lg:p-3 z-10 shrink-0`}>
                     <PlayerList
                         players={gameState.players}
                         spectators={gameState.spectators}
@@ -854,7 +854,28 @@ const GameRoom = () => {
                                 className="flex-1 flex flex-col items-center p-3 sm:p-5 overflow-y-auto"
                             >
                                 <div className="my-auto w-full max-w-lg md:max-w-3xl bg-white dark:bg-[#162036] border-[3px] border-black dark:border-slate-500 rounded-3xl p-4 sm:p-6 shadow-[4px_4px_0px_var(--shadow-ink)] sm:shadow-[6px_6px_0px_var(--shadow-ink)] text-center space-y-4 transition-colors duration-200">
-                                    <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-black dark:text-slate-100">Waiting for Players...</h2>
+                                    {(() => {
+                                        const minPlayers = gameState.gameMode === 'FAKE_ARTIST' ? 3 : 2;
+                                        const needed = Math.max(0, minPlayers - gameState.players.length);
+                                        return (
+                                            <div className="flex flex-col sm:flex-row items-center justify-center gap-2">
+                                                <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-black dark:text-slate-100">
+                                                    {needed === 0 ? 'Ready to Play!' : 'Waiting for Players...'}
+                                                </h2>
+                                                <span
+                                                    className={`text-xs font-black px-2.5 py-0.5 rounded-full border-2 border-black ${
+                                                        needed === 0
+                                                            ? 'bg-green-200 text-green-950'
+                                                            : 'bg-yellow-200 text-black'
+                                                    }`}
+                                                >
+                                                    {needed === 0
+                                                        ? `${gameState.players.length}/16 players`
+                                                        : `${gameState.players.length}/${minPlayers}+ needed`}
+                                                </span>
+                                            </div>
+                                        );
+                                    })()}
 
                                     <div className="grid grid-cols-1 md:grid-cols-[1fr_1.05fr] gap-4 md:gap-6 items-start">
                                         <div className="space-y-3">
@@ -862,7 +883,15 @@ const GameRoom = () => {
                                                 {gameState.players.map(p => {
                                                     const avatar = getAvatarById(p.avatarId);
                                                     return (
-                                                        <div key={p.id} className="flex flex-col items-center">
+                                                        <div key={p.id} className="flex flex-col items-center relative">
+                                                            {p.isHost && (
+                                                                <span
+                                                                    title="Room Host"
+                                                                    className="absolute -top-2 -right-1 z-20 w-5 h-5 rounded-full bg-yellow-300 border-2 border-black flex items-center justify-center shadow-cartoon-sm"
+                                                                >
+                                                                    <Crown className="w-3 h-3 text-black" />
+                                                                </span>
+                                                            )}
                                                             <div className="w-12 h-12 rounded-2xl bg-white dark:bg-slate-800 border-[3px] border-black dark:border-slate-500 flex items-center justify-center relative overflow-hidden shadow-[3px_3px_0px_var(--shadow-ink)]">
                                                                 <div className="absolute inset-0 opacity-20 dark:opacity-30" style={{ backgroundColor: avatar.color }} />
                                                                 <div className="w-10 h-10 z-10">{avatar.component}</div>
