@@ -94,42 +94,44 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
 
             {/* Input Area */}
             <form onSubmit={handleSubmit} className="p-4 pt-2 bg-transparent">
-                <div className="relative flex items-center">
-                    <input
-                        type="text"
-                        value={input}
-                        onChange={(e) => setInput(e.target.value)}
-                        placeholder={
-                            isSpectator
-                                ? 'Spectating: chat is read-only'
-                                : isDrawer
-                                  ? 'Drawing mode: chat is paused'
-                                  : 'Type your guess here...'
-                        }
-                        className={`w-full bg-white dark:bg-slate-800 border-2 border-black dark:border-slate-500 rounded-xl py-3 pl-4 ${
-                            hintMeta ? 'pr-24' : 'pr-12'
-                        } text-black dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-400 focus:outline-none focus:ring-4 focus:ring-purple-200 dark:focus:ring-sky-500/40 shadow-[2px_2px_0px_var(--shadow-ink)] ${isReadOnly ? 'opacity-60 cursor-not-allowed' : 'opacity-100'}`}
-                        disabled={isReadOnly}
-                        aria-disabled={isReadOnly}
-                    />
-                    {hintMeta && (
-                        <span
-                            aria-label={`Typed ${typedLength} of ${targetLength} characters`}
-                            className={`absolute right-12 px-1.5 py-0.5 rounded-md border font-mono font-black text-[11px] pointer-events-none ${
-                                typedLength === targetLength
-                                    ? 'bg-emerald-100 border-emerald-500 text-emerald-800'
-                                    : 'bg-slate-100 border-gray-300 text-gray-600'
-                            }`}
-                        >
-                            {typedLength}/{targetLength}
-                        </span>
-                    )}
+                <div className="flex items-center gap-2">
+                    <div className="relative flex-1 flex items-center min-w-0">
+                        <input
+                            type="text"
+                            value={input}
+                            onChange={(e) => setInput(e.target.value)}
+                            placeholder={
+                                isSpectator
+                                    ? 'Spectating: chat is read-only'
+                                    : isDrawer
+                                      ? 'Drawing mode: chat is paused'
+                                      : 'Type your guess here...'
+                            }
+                            className={`w-full bg-white dark:bg-slate-800 border-2 border-black dark:border-slate-500 rounded-xl py-3 pl-3.5 ${
+                                hintMeta ? 'pr-16' : 'pr-3.5'
+                            } text-black dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-400 focus:outline-none focus:ring-4 focus:ring-purple-200 dark:focus:ring-sky-500/40 shadow-[2px_2px_0px_var(--shadow-ink)] ${isReadOnly ? 'opacity-60 cursor-not-allowed' : 'opacity-100'}`}
+                            disabled={isReadOnly}
+                            aria-disabled={isReadOnly}
+                        />
+                        {hintMeta && (
+                            <span
+                                aria-label={`Typed ${typedLength} of ${targetLength} characters`}
+                                className={`absolute right-2 px-1.5 py-0.5 rounded-md border font-mono font-black text-[11px] pointer-events-none ${
+                                    typedLength === targetLength
+                                        ? 'bg-emerald-100 border-emerald-500 text-emerald-800'
+                                        : 'bg-slate-100 border-gray-300 text-gray-600'
+                                }`}
+                            >
+                                {typedLength}/{targetLength}
+                            </span>
+                        )}
+                    </div>
                     <button
                         type="submit"
                         disabled={isReadOnly}
                         aria-disabled={isReadOnly}
                         aria-label="Send message"
-                        className="absolute right-2 top-1/2 -translate-y-1/2 btn-icon btn-primary"
+                        className="btn-primary shrink-0 w-10 h-10 p-0 rounded-xl flex items-center justify-center active:translate-y-[2px]"
                     >
                         <Send size={16} className="text-black" />
                     </button>

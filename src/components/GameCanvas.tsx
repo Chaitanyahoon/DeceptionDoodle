@@ -542,6 +542,7 @@ const GameCanvas = forwardRef<CanvasRef, GameCanvasProps>(({
 
     useImperativeHandle(ref, () => ({
         exportImage: () => offscreenRef.current?.toDataURL('image/png') || '',
+        hasInk: () => hasInkRef.current,
         loadImage: (dataUrl: string) => {
             if (!validateSafeImageDataUrl(dataUrl) || !offCtxRef.current) return;
             const img = new Image();

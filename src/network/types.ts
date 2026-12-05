@@ -148,6 +148,7 @@ export type ProtocolMessage =
 
 export interface CanvasRef {
     exportImage: () => string;
+    hasInk?: () => boolean;
     loadImage: (dataUrl: string) => void;
     clear: (resetHistory?: boolean) => void;
     drawRemoteStroke: (stroke: DrawStroke) => void;

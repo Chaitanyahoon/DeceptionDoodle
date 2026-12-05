@@ -5,7 +5,7 @@ import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { usePeer } from '../network/PeerContext';
 import { peerManager } from '../network/PeerManager';
 import GameCanvas from './GameCanvas';
-import type { CanvasRef, DrawingTool, GameSettings, StrokeAction } from '../network/types';
+import type { CanvasRef, DrawingTool, GameContextState, GameSettings, StrokeAction } from '../network/types';
 import ResultsView from './ResultsView';
 import VotingPanel from './VotingPanel';
 import { Clock, Copy, Volume2, VolumeX, LogOut, Send, Check, Vote, Eye, EyeOff } from 'lucide-react';
@@ -352,27 +352,48 @@ const GameRoom = () => {
         matchKey: 'initial',
         items: []
     });
-    const lastCanvasCaptureRef = useRef<{
-        dataUrl: string;
-        round: number;
-        category?: string;
-        mode: GameSettings['gameMode'];
-        drawerName?: string;
-    } | null>(null);
+    const capturedTurnRef = useRef(false);
+    const pendingUnmountDataUrlRef = useRef<string | null>(null);
 
-    const handleCanvasUnmountSnapshot = useCallback((dataUrl: string) => {
-        const current = gameStateRef.current;
+    const recordTurnArtwork = useCallback((dataUrl: string, stateSnapshot: GameContextState, matchKey: string) => {
+        if (!dataUrl || capturedTurnRef.current) return;
+        if (stateSnapshot.currentState !== 'TURN_RESULTS' && stateSnapshot.currentState !== 'RESULTS') return;
+        capturedTurnRef.current = true;
+        pendingUnmountDataUrlRef.current = null;
+
+        const round = stateSnapshot.round || 1;
+        const word = stateSnapshot.prompt || stateSnapshot.wordToGuess || 'Secret Doodle';
         const drawerName =
-            current.gameMode === 'CLASSIC'
-                ? current.players.find(p => p.id === current.currentDrawerId)?.name
+            stateSnapshot.gameMode === 'CLASSIC'
+                ? stateSnapshot.players.find(p => p.id === stateSnapshot.currentDrawerId)?.name
                 : undefined;
-        lastCanvasCaptureRef.current = {
+        const fakeArtistName =
+            stateSnapshot.gameMode === 'FAKE_ARTIST'
+                ? stateSnapshot.players.find(p => p.id === stateSnapshot.fakeArtistId)?.name
+                : undefined;
+
+        const entry: RoundArtwork = {
+            id: `${matchKey}-${round}-${Date.now()}`,
+            round,
+            word,
+            category: stateSnapshot.category,
+            mode: stateSnapshot.gameMode,
             dataUrl,
-            round: current.round || 1,
-            category: current.category,
-            mode: current.gameMode,
+            fakeArtistName,
             drawerName
         };
+        setTimeout(() => {
+            setArtworkStore(prev => ({
+                matchKey,
+                items: prev.matchKey === matchKey ? [...prev.items.slice(-5), entry] : [entry]
+            }));
+        }, 0);
+    }, []);
+
+    const handleCanvasUnmountSnapshot = useCallback((dataUrl: string) => {
+        if (!capturedTurnRef.current) {
+            pendingUnmountDataUrlRef.current = dataUrl;
+        }
     }, []);
 
     // SFX & Artwork Finalization on Phase Transitions (Host + Clients)
@@ -385,6 +406,8 @@ const GameRoom = () => {
             if (nextPhase === 'WORD_SELECTION') {
                 soundManager.playWordPrompt();
             } else if (nextPhase === 'DRAWING') {
+                capturedTurnRef.current = false;
+                pendingUnmountDataUrlRef.current = null;
                 const isFakeRole =
                     gameState.gameMode === 'FAKE_ARTIST' && Boolean(peerId) && peerId === gameState.fakeArtistId;
                 soundManager.playTurnStart(isFakeRole);
@@ -402,45 +425,23 @@ const GameRoom = () => {
 
             const wasDrawingView = prevPhase === 'DRAWING' || prevPhase === 'GUESSING';
             const isDrawingView = nextPhase === 'DRAWING' || nextPhase === 'GUESSING';
-            if (wasDrawingView && !isDrawingView && lastCanvasCaptureRef.current) {
-                const captured = lastCanvasCaptureRef.current;
-                lastCanvasCaptureRef.current = null;
-                const word = gameState.prompt || gameState.wordToGuess || 'Secret Doodle';
-                const fakeArtistName =
-                    gameState.gameMode === 'FAKE_ARTIST'
-                        ? gameState.players.find(p => p.id === gameState.fakeArtistId)?.name
-                        : undefined;
-                const entry: RoundArtwork = {
-                    id: `${currentMatchKey}-${captured.round}-${Date.now()}`,
-                    round: captured.round,
-                    word,
-                    category: captured.category,
-                    mode: captured.mode || gameState.gameMode,
-                    dataUrl: captured.dataUrl,
-                    fakeArtistName,
-                    drawerName: captured.drawerName
-                };
-                setTimeout(() => {
-                    setArtworkStore(prev => ({
-                        matchKey: currentMatchKey,
-                        items: prev.matchKey === currentMatchKey ? [...prev.items.slice(-5), entry] : [entry]
-                    }));
-                }, 0);
+            if (wasDrawingView && !isDrawingView) {
+                const dataUrl = canvasRef.current?.hasInk?.()
+                    ? canvasRef.current.exportImage()
+                    : pendingUnmountDataUrlRef.current;
+                pendingUnmountDataUrlRef.current = null;
+                if (dataUrl) {
+                    recordTurnArtwork(dataUrl, gameState, currentMatchKey);
+                }
             }
 
             prevPhaseRef.current = nextPhase;
         }
     }, [
-        gameState.currentState,
-        gameState.prompt,
-        gameState.wordToGuess,
-        gameState.fakeArtistId,
-        gameState.currentDrawerId,
-        gameState.roundSummary,
-        gameState.gameMode,
-        gameState.players,
+        gameState,
         peerId,
-        currentMatchKey
+        currentMatchKey,
+        recordTurnArtwork
     ]);
 
     // SFX: Alert active drawer when Fake Artist baton hands off mid-round
@@ -1226,7 +1227,7 @@ const GameRoom = () => {
                                         <button
                                             type="submit"
                                             aria-label="Send guess"
-                                            className="btn-primary px-4 py-2.5 flex items-center justify-center shrink-0"
+                                            className="btn-primary px-4 py-2.5 flex items-center justify-center shrink-0 active:translate-y-[2px]"
                                         >
                                             <Send className="w-4 h-4 text-black" />
                                         </button>
