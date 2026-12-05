@@ -89,13 +89,15 @@ const GameRoom = () => {
             }
         }
         let savedAvatar = 'default-hero';
+        let savedName = '';
         try {
             savedAvatar = localStorage.getItem('deception-doodle-player-avatar') || 'default-hero';
+            savedName = localStorage.getItem('deception-doodle-player-name') || '';
         } catch {
             savedAvatar = 'default-hero';
         }
         return {
-            playerName: location.state?.playerName || 'Anonymous',
+            playerName: location.state?.playerName || savedName || 'Anonymous',
             avatarId: location.state?.avatarId || savedAvatar,
             settings: location.state?.settings
         };
@@ -121,11 +123,14 @@ const GameRoom = () => {
     useEffect(() => {
         if (!isInitialized && !initAttempted.current) {
             initAttempted.current = true;
-            initialize(forceCloudSignaling ? { forceCloudSignaling: true } : undefined).catch(err =>
+            initialize({
+                ...(forceCloudSignaling ? { forceCloudSignaling: true } : {}),
+                keepIdOnConflict: Boolean(peerId && peerId === roomId)
+            }).catch(err =>
                 console.error("Auto-init failed", err)
             );
         }
-    }, [isInitialized, initialize, forceCloudSignaling]);
+    }, [isInitialized, initialize, forceCloudSignaling, peerId, roomId]);
 
     // Save per-tab room session when we have valid data
     useEffect(() => {
@@ -687,7 +692,10 @@ const GameRoom = () => {
                 status="error"
                 text="Signaling Failed"
                 onRetry={() => {
-                    void initialize(forceCloudSignaling ? { forceCloudSignaling: true } : undefined).catch(
+                    void initialize({
+                        ...(forceCloudSignaling ? { forceCloudSignaling: true } : {}),
+                        keepIdOnConflict: Boolean(peerId && peerId === roomId)
+                    }).catch(
                         err => console.error('Retry init failed', err)
                     );
                 }}

@@ -493,7 +493,7 @@ export class PeerManager {
                 for (let idx = 0; idx < targets.length; idx++) {
                     const target = targets[idx];
                     const hasFallbackRemaining = idx < targets.length - 1;
-                    const timeoutMs = hasFallbackRemaining ? 6000 : 10000;
+                    const timeoutMs = hasFallbackRemaining ? 3500 : 10000;
 
                     try {
                         const openedId = await this.attemptInitializeOnTarget(

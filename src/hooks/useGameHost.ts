@@ -748,6 +748,34 @@ export const useGameHost = (
                 };
             }
 
+            // Reclaim seat + score if a disconnected player reloads with a rotated peerId mid-match
+            const offlineSeat =
+                !isHostPlayer && prev.currentState !== 'LOBBY'
+                    ? prev.players.find(
+                          p => !p.isHost && p.isConnected === false && p.name.toLowerCase() === cleanName.toLowerCase()
+                      )
+                    : undefined;
+            if (offlineSeat) {
+                const oldId = offlineSeat.id;
+                drawerQueueRef.current = drawerQueueRef.current.map(qid => (qid === oldId ? id : qid));
+                return {
+                    ...prev,
+                    currentDrawerId: prev.currentDrawerId === oldId ? id : prev.currentDrawerId,
+                    fakeArtistId: prev.fakeArtistId === oldId ? id : prev.fakeArtistId,
+                    turnOrder: prev.turnOrder?.map(tid => (tid === oldId ? id : tid)),
+                    players: prev.players.map(p =>
+                        p.id === oldId
+                            ? {
+                                ...p,
+                                id,
+                                isConnected: true,
+                                avatarId: playerAvatarId ? safeAvatar : p.avatarId
+                            }
+                            : p
+                    )
+                };
+            }
+
             const existingSpectators = prev.spectators || [];
             const existingSpec = existingSpectators.find(s => s.id === id);
             if (existingSpec) {

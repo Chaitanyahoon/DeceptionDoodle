@@ -3,12 +3,16 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 
 import { peerManager, PeerManager, type PeerInitializeOptions } from './PeerManager';
 
+export interface PeerConnectInitializeOptions extends PeerInitializeOptions {
+    keepIdOnConflict?: boolean;
+}
+
 interface PeerContextType {
     peerId: string;
     isInitialized: boolean;
     manager: PeerManager;
     error: string | null;
-    initialize: (options?: PeerInitializeOptions) => Promise<string>;
+    initialize: (options?: PeerConnectInitializeOptions) => Promise<string>;
     clearSession: () => void;
 }
 
@@ -42,10 +46,10 @@ export const PeerProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [isInitialized, setIsInitialized] = useState(() => peerManager.isReady());
     const [error, setError] = useState<string | null>(null);
 
-    const initialize = async (options?: PeerInitializeOptions) => {
+    const initialize = async (options?: PeerConnectInitializeOptions) => {
         setError(null);
         try {
-            let id: string;
+            let id: string = '';
 
             if (peerId) {
                 try {
@@ -53,11 +57,24 @@ export const PeerProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 } catch (reuseError) {
                     const errType = (reuseError as { type?: string } | null)?.type;
                     if (errType === 'unavailable-id') {
-                        // Brief wait allows the previous tab socket on PeerServer to release on quick page refreshes
-                        await new Promise(resolve => setTimeout(resolve, 700));
-                        try {
-                            id = await peerManager.initialize(peerId, options);
-                        } catch {
+                        // Allow brief grace windows for PeerServer to close a refreshed tab's socket
+                        let reclaimed = false;
+                        for (const waitMs of [700, 1500]) {
+                            await new Promise(resolve => setTimeout(resolve, waitMs));
+                            try {
+                                id = await peerManager.initialize(peerId, options);
+                                reclaimed = true;
+                                break;
+                            } catch (retryErr) {
+                                if ((retryErr as { type?: string } | null)?.type !== 'unavailable-id') {
+                                    throw retryErr;
+                                }
+                            }
+                        }
+                        if (!reclaimed) {
+                            if (options?.keepIdOnConflict) {
+                                throw reuseError;
+                            }
                             id = await peerManager.initialize(undefined, options);
                         }
                     } else {

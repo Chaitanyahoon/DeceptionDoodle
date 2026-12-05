@@ -37,6 +37,7 @@ const LobbyScreen = () => {
     const navigate = useNavigate();
     const { initialize } = usePeer();
     const [isCreating, setIsCreating] = useState(false);
+    const [isJoining, setIsJoining] = useState(false);
     const [publicRooms, setPublicRooms] = useState<PublicRoomListing[]>([]);
     const [isLoadingRooms, setIsLoadingRooms] = useState(false);
     const [joiningRoomId, setJoiningRoomId] = useState<string | null>(null);
@@ -145,7 +146,8 @@ const LobbyScreen = () => {
         e.preventDefault();
         const cleanName = sanitizeName(name);
         const cleanJoinId = joinId.trim().toUpperCase();
-        if (!cleanJoinId || !cleanName) return;
+        if (!cleanJoinId || !cleanName || isJoining) return;
+        setIsJoining(true);
         try {
             await initialize(forceCloudSignaling ? { forceCloudSignaling: true } : undefined);
             const search = forceCloudSignaling || peerManager.isUsingFallbackSignaling() ? '?sig=cloud' : '';
@@ -153,6 +155,7 @@ const LobbyScreen = () => {
         } catch (err) {
             console.error('Failed to join', err);
             showToast('Could not reach signaling server. Please retry.', 'error');
+            setIsJoining(false);
         }
     };
 
@@ -322,11 +325,13 @@ const LobbyScreen = () => {
                                     </button>
                                     <button
                                         type="submit"
-                                        disabled={!name.trim() || !joinId.trim()}
+                                        disabled={isJoining || !name.trim() || !joinId.trim()}
                                         className="flex items-center justify-center gap-2 py-2.5 sm:py-3 px-4 btn-secondary disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
-                                        <span className="font-black text-sm tracking-wide">Join</span>
-                                        <ArrowRight className="w-4 h-4" />
+                                        <span className="font-black text-sm tracking-wide">
+                                            {isJoining ? 'Joining...' : 'Join'}
+                                        </span>
+                                        {!isJoining && <ArrowRight className="w-4 h-4" />}
                                     </button>
                                 </div>
                             </form>
