@@ -99,6 +99,7 @@ export class PeerManager {
     private peerFactory: PeerFactory;
     private connections: Map<string, DataConnection> = new Map();
     private pendingConnects: Map<string, Promise<void>> = new Map();
+    private connectRejectors: Map<string, (err: Error) => void> = new Map();
     private handlers: Map<PeerEvent, EventCallback<PeerEvent>[]> = new Map();
     private reconnectAttempts: number = 0;
     private maxReconnectAttempts: number = 5;
@@ -126,6 +127,13 @@ export class PeerManager {
 
     isUsingFallbackSignaling(): boolean {
         return this._usingFallbackSignaling;
+    }
+
+    canFallbackToCloud(): boolean {
+        return (
+            this.activeSignalingHost !== '0.peerjs.com' &&
+            (this.lastNetworkConfig?.allowCloudFallback ?? true)
+        );
     }
 
     getNetworkInfo(): PeerNetworkInfo {
@@ -337,6 +345,22 @@ export class PeerManager {
                 if (
                     peer === this.peer &&
                     !this._isDestroyed &&
+                    errType === 'peer-unavailable'
+                ) {
+                    const errMsg = err instanceof Error ? err.message : String(err || 'Peer unavailable');
+                    const unavailableErr = new Error(errMsg) as Error & { type?: string };
+                    unavailableErr.type = 'peer-unavailable';
+                    for (const [targetId, rejectPending] of Array.from(this.connectRejectors.entries())) {
+                        if (errMsg.includes(targetId) || this.connectRejectors.size === 1) {
+                            rejectPending(unavailableErr);
+                        }
+                    }
+                    return;
+                }
+
+                if (
+                    peer === this.peer &&
+                    !this._isDestroyed &&
                     (errType === 'network' || errType === 'server-error' || errType === 'socket-error')
                 ) {
                     this.attemptReconnection();
@@ -520,7 +544,20 @@ export class PeerManager {
             const cleanup = () => {
                 clearTimeout(timeoutId);
                 this.pendingConnects.delete(peerId);
+                this.connectRejectors.delete(peerId);
             };
+
+            this.connectRejectors.set(peerId, (err: Error) => {
+                if (settled) return;
+                settled = true;
+                cleanup();
+                try {
+                    conn.close();
+                } catch {
+                    // Ignore cleanup error
+                }
+                reject(err);
+            });
 
             const timeoutId = setTimeout(() => {
                 if (settled) return;
@@ -699,6 +736,7 @@ export class PeerManager {
         });
         this.connections.clear();
         this.pendingConnects.clear();
+        this.connectRejectors.clear();
 
         // Destroy peer
         if (this.peer) {

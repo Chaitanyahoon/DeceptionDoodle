@@ -22,11 +22,16 @@ interface StoredPublicRoom extends PublicRoomListing {
 const ROOM_TTL_MS = 55_000;
 const ROOM_TTL_SEC = 55;
 const MAX_LISTED_ROOMS = 25;
+const MAX_STORED_ROOMS = 200;
+const RATE_WINDOW_MS = 60_000;
+const MAX_WRITES_PER_IP = 30;
+const MAX_TRACKED_IPS = 1000;
 const MAX_BODY_BYTES = 16 * 1024;
 const INDEX_KEY = 'dd:pubrooms';
 const roomKey = (roomId: string) => `dd:pubroom:${roomId}`;
 
 const memoryRooms = new Map<string, StoredPublicRoom>();
+const memoryWriteRates = new Map<string, number[]>();
 
 const sanitizeRoomId = (raw: unknown): string => {
     if (typeof raw !== 'string') return '';
@@ -132,13 +137,18 @@ const parseStoredRoom = (raw: unknown): StoredPublicRoom | null => {
 
 export interface RoomsStore {
     list: (now?: number) => Promise<{ rooms: PublicRoomListing[]; sharedStore: boolean }>;
-    upsert: (body: Record<string, unknown>, now?: number) => Promise<{ status: number; body: Record<string, unknown> }>;
+    upsert: (
+        body: Record<string, unknown>,
+        now?: number,
+        clientIp?: string
+    ) => Promise<{ status: number; body: Record<string, unknown> }>;
     remove: (roomId: string, hostToken: string) => Promise<{ status: number; body: Record<string, unknown> }>;
 }
 
 export const createRoomsStore = (
     env: Record<string, string | undefined> = process.env,
-    localMap: Map<string, StoredPublicRoom> = memoryRooms
+    localMap: Map<string, StoredPublicRoom> = memoryRooms,
+    localRateMap: Map<string, number[]> = memoryWriteRates
 ): RoomsStore => {
     const pruneMemory = (now: number) => {
         for (const [id, entry] of localMap.entries()) {
@@ -146,6 +156,31 @@ export const createRoomsStore = (
                 localMap.delete(id);
             }
         }
+    };
+
+    const consumeRateBudget = (clientIp: string | undefined, now: number): boolean => {
+        if (!clientIp) return true;
+        const cutoff = now - RATE_WINDOW_MS;
+        if (localRateMap.size >= MAX_TRACKED_IPS) {
+            for (const [ip, stamps] of localRateMap.entries()) {
+                if (stamps.length === 0 || stamps[stamps.length - 1] <= cutoff) {
+                    localRateMap.delete(ip);
+                }
+            }
+            if (localRateMap.size >= MAX_TRACKED_IPS) {
+                const oldestKey = localRateMap.keys().next().value;
+                if (oldestKey !== undefined) localRateMap.delete(oldestKey);
+            }
+        }
+
+        const recent = (localRateMap.get(clientIp) || []).filter(ts => ts > cutoff);
+        if (recent.length >= MAX_WRITES_PER_IP) {
+            localRateMap.set(clientIp, recent);
+            return false;
+        }
+        recent.push(now);
+        localRateMap.set(clientIp, recent);
+        return true;
     };
 
     const list: RoomsStore['list'] = async (now = Date.now()) => {
@@ -219,12 +254,19 @@ export const createRoomsStore = (
         return { status: 200, body: { ok: true, removed: true } };
     };
 
-    const upsert: RoomsStore['upsert'] = async (body, now = Date.now()) => {
+    const upsert: RoomsStore['upsert'] = async (body, now = Date.now(), clientIp?: string) => {
         if (body.action === 'delete') {
             return remove(
                 typeof body.roomId === 'string' ? body.roomId : '',
                 typeof body.hostToken === 'string' ? body.hostToken : ''
             );
+        }
+
+        if (!consumeRateBudget(clientIp, now)) {
+            return {
+                status: 429,
+                body: { error: 'Too many room updates. Please wait a moment and try again.' }
+            };
         }
 
         const roomId = sanitizeRoomId(body.roomId);
@@ -252,10 +294,20 @@ export const createRoomsStore = (
         const redis = getRedisCreds(env);
         if (redis) {
             try {
-                const existingRes = await runRedisPipeline(redis, [['GET', roomKey(roomId)]]);
+                const existingRes = await runRedisPipeline(redis, [
+                    ['GET', roomKey(roomId)],
+                    ['SCARD', INDEX_KEY]
+                ]);
                 const existing = parseStoredRoom(existingRes[0]?.result);
                 if (existing && existing.hostToken !== hostToken) {
                     return { status: 403, body: { error: 'Room owned by another host token' } };
+                }
+                const activeCount = typeof existingRes[1]?.result === 'number' ? existingRes[1].result : 0;
+                if (!existing && activeCount >= MAX_STORED_ROOMS) {
+                    return {
+                        status: 429,
+                        body: { error: 'Public room directory is busy right now. Try Private mode or retry shortly.' }
+                    };
                 }
                 await runRedisPipeline(redis, [
                     ['SET', roomKey(roomId), JSON.stringify(entry), 'EX', ROOM_TTL_SEC],
@@ -271,6 +323,12 @@ export const createRoomsStore = (
         const existing = localMap.get(roomId);
         if (existing && existing.hostToken !== hostToken) {
             return { status: 403, body: { error: 'Room owned by another host token' } };
+        }
+        if (!existing && localMap.size >= MAX_STORED_ROOMS) {
+            return {
+                status: 429,
+                body: { error: 'Public room directory is busy right now. Try Private mode or retry shortly.' }
+            };
         }
         localMap.set(roomId, entry);
         return { status: 200, body: { ok: true, room: toPublicListing(entry), sharedStore: false } };
@@ -322,6 +380,17 @@ const sendJson = (res: ServerResponse, status: number, data: unknown) => {
     res.end(JSON.stringify(data));
 };
 
+const extractClientIp = (req: IncomingMessage): string => {
+    const fwd = req.headers?.['x-forwarded-for'];
+    if (typeof fwd === 'string' && fwd.trim()) {
+        return fwd.split(',')[0].trim().slice(0, 64);
+    }
+    if (Array.isArray(fwd) && typeof fwd[0] === 'string' && fwd[0].trim()) {
+        return fwd[0].split(',')[0].trim().slice(0, 64);
+    }
+    return req.socket?.remoteAddress?.slice(0, 64) || 'unknown';
+};
+
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (req.method === 'GET') {
         const result = await defaultStore.list();
@@ -332,7 +401,10 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     if (req.method === 'POST') {
         try {
             const body = await readJsonBody(req);
-            const result = await defaultStore.upsert(body);
+            const result = await defaultStore.upsert(body, Date.now(), extractClientIp(req));
+            if (result.status === 429) {
+                res.setHeader('Retry-After', '60');
+            }
             sendJson(res, result.status, result.body);
         } catch (err) {
             const message = err instanceof Error ? err.message : 'Bad request';

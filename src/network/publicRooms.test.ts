@@ -166,4 +166,51 @@ describe('Public Rooms store & Quick Play', () => {
 
         expect(selected?.roomId).toBe('BUSY');
     });
+
+    test('rate-limits rapid POST floods per IP and bounds directory capacity', async () => {
+        const store = createRoomsStore({}, new Map(), new Map());
+        const t0 = 2_000_000;
+
+        // Same IP saturates the 30/min write budget cleanly with HTTP 429
+        for (let i = 0; i < 30; i++) {
+            const res = await store.upsert(
+                { roomId: 'RATE1', hostToken: 'host-token-rate-1', hostName: 'SpamHost' },
+                t0 + i * 100,
+                '203.0.113.10'
+            );
+            expect(res.status).toBe(200);
+        }
+
+        const throttled = await store.upsert(
+            { roomId: 'RATE1', hostToken: 'host-token-rate-1', hostName: 'SpamHost' },
+            t0 + 4_000,
+            '203.0.113.10'
+        );
+        expect(throttled.status).toBe(429);
+
+        // Another IP is unaffected until total directory hits MAX_STORED_ROOMS (200)
+        for (let i = 1; i <= 199; i++) {
+            const res = await store.upsert(
+                { roomId: `RM${i}`, hostToken: `tok-room-${i}-1234`, hostName: `Host${i}` },
+                t0 + i,
+                `198.51.100.${i % 250}`
+            );
+            expect(res.status).toBe(200);
+        }
+
+        const overCapacity = await store.upsert(
+            { roomId: 'RM999', hostToken: 'tok-room-999-1234', hostName: 'Overflow' },
+            t0 + 500,
+            '192.0.2.55'
+        );
+        expect(overCapacity.status).toBe(429);
+
+        // Existing room heartbeats still succeed even when directory is full
+        const existingHeartbeat = await store.upsert(
+            { roomId: 'RATE1', hostToken: 'host-token-rate-1', hostName: 'SpamHost', playerCount: 5 },
+            t0 + 600,
+            '192.0.2.99'
+        );
+        expect(existingHeartbeat.status).toBe(200);
+    });
 });

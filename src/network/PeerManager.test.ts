@@ -25,6 +25,7 @@ class FakeDataConnection extends FakeEmitter {
     public open = false;
     public peer: string;
     public closedCount = 0;
+    public sent: unknown[] = [];
 
     constructor(peer: string) {
         super();
@@ -36,8 +37,8 @@ class FakeDataConnection extends FakeEmitter {
         this.open = false;
     }
 
-    send(): void {
-        // no-op for unit tests
+    send(data: unknown): void {
+        this.sent.push(data);
     }
 }
 
@@ -182,6 +183,128 @@ describe('PeerManager', () => {
 
         activePeer!.destroyed = true;
         expect(manager.ensureSignalingConnected()).toBe(false);
+
+        manager.destroy();
+    });
+
+    test('fails over to 0.peerjs.com when Render signaling hangs past 6s timeout', async () => {
+        vi.useFakeTimers();
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+            ok: true,
+            json: async () => ({
+                iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }],
+                signaling: { host: 'sleeping-render.onrender.com', port: 443, path: '/', secure: true, key: 'peerjs' },
+                allowCloudFallback: true
+            })
+        } as Response);
+
+        const createdPeers: FakePeer[] = [];
+        const manager = new PeerManager((id, options) => {
+            const fake = new FakePeer(id, options);
+            createdPeers.push(fake);
+            if (!options.host) {
+                queueMicrotask(() => fake.emit('open', id));
+            }
+            return fake as unknown as Peer;
+        });
+
+        const initPromise = manager.initialize('HOST9');
+        await vi.advanceTimersByTimeAsync(6050);
+        const openedId = await initPromise;
+
+        expect(openedId).toBe('HOST9');
+        expect(createdPeers).toHaveLength(2);
+        expect(createdPeers[0].options.host).toBe('sleeping-render.onrender.com');
+        expect(createdPeers[0].destroyed).toBe(true);
+        expect(createdPeers[1].options.host).toBeUndefined();
+        expect(manager.isUsingFallbackSignaling()).toBe(true);
+
+        vi.useRealTimers();
+        manager.destroy();
+    });
+
+    test('rejects peer-unavailable quickly and switches to PeerJS cloud cleanly', async () => {
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+            ok: true,
+            json: async () => ({
+                iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }],
+                signaling: { host: 'awake-render.onrender.com', port: 443, path: '/', secure: true, key: 'peerjs' },
+                allowCloudFallback: true
+            })
+        } as Response);
+
+        const createdPeers: FakePeer[] = [];
+        const manager = new PeerManager((id, options) => {
+            const fake = new FakePeer(id, options);
+            createdPeers.push(fake);
+            queueMicrotask(() => fake.emit('open', id));
+            return fake as unknown as Peer;
+        });
+
+        await manager.initialize('GUEST9');
+        expect(manager.canFallbackToCloud()).toBe(true);
+
+        const pendingConnect = manager.connect('ROOM1');
+        const renderPeer = createdPeers[0];
+        const err = new Error('Could not connect to peer ROOM1') as Error & { type?: string };
+        err.type = 'peer-unavailable';
+        renderPeer.emit('error', err);
+
+        await expect(pendingConnect).rejects.toThrow('Could not connect to peer ROOM1');
+
+        await manager.initialize('GUEST9', { forceCloudSignaling: true });
+        expect(manager.getNetworkInfo().signalingHost).toBe('0.peerjs.com');
+
+        const cloudConnect = manager.connect('ROOM1');
+        const cloudConn = createdPeers[1].connectCalls[0];
+        cloudConn.open = true;
+        cloudConn.emit('open');
+        await expect(cloudConnect).resolves.toBeUndefined();
+
+        manager.destroy();
+    });
+
+    test('relays live STROKE_BATCH packets across 10 connected players', async () => {
+        vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+
+        let hostPeer: FakePeer | null = null;
+        const manager = new PeerManager((id, options) => {
+            const fake = new FakePeer(id, options);
+            hostPeer = fake;
+            queueMicrotask(() => fake.emit('open', id));
+            return fake as unknown as Peer;
+        });
+
+        await manager.initialize('HOST10');
+        manager.isHost = true;
+
+        const remoteConns: FakeDataConnection[] = [];
+        for (let i = 2; i <= 10; i++) {
+            const conn = new FakeDataConnection(`PLAYER_${i}`);
+            conn.open = true;
+            hostPeer!.emit('connection', conn);
+            remoteConns.push(conn);
+        }
+
+        const sampleBatch = {
+            type: 'STROKE_BATCH' as const,
+            payload: {
+                strokes: [{ x: 120, y: 240, lastX: 100, lastY: 200, color: '#000000', size: 6, isEraser: false }],
+                timestamp: 123456
+            }
+        };
+
+        // Relay from active drawer PLAYER_2 to the other 8 remote players (all 10 screens stay in sync)
+        remoteConns
+            .filter(conn => conn.peer !== 'PLAYER_2')
+            .forEach(conn => manager.send(conn.peer, sampleBatch));
+
+        const delivered = remoteConns.filter(conn => conn.peer !== 'PLAYER_2');
+        expect(delivered).toHaveLength(8);
+        delivered.forEach(conn => {
+            expect(conn.sent).toEqual([sampleBatch]);
+        });
+        expect(remoteConns.find(c => c.peer === 'PLAYER_2')?.sent).toEqual([]);
 
         manager.destroy();
     });

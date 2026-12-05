@@ -75,13 +75,26 @@ export const useGameClient = (
             }
 
             let attempt = 0;
+            let switchedToCloud = false;
             await retryWithBackoff(
                 async () => {
                     if (isUnmountedRef.current) throw new Error('Unmounted');
                     const shouldForce = forceReconnect || attempt > 0;
                     attempt++;
                     peerManager.ensureSignalingConnected();
-                    await peerManager.connect(hostId, { force: shouldForce, timeoutMs: 8000 });
+                    try {
+                        await peerManager.connect(hostId, { force: shouldForce, timeoutMs: 8000 });
+                    } catch (connectErr) {
+                        const errType = (connectErr as { type?: string } | null)?.type;
+                        if (!switchedToCloud && errType === 'peer-unavailable' && peerManager.canFallbackToCloud()) {
+                            switchedToCloud = true;
+                            console.warn(`Host ${hostId} unavailable on primary signaling; retrying via PeerJS cloud...`);
+                            await peerManager.initialize(peerManager.myId || undefined, { forceCloudSignaling: true });
+                            await peerManager.connect(hostId, { force: true, timeoutMs: 8000 });
+                            return;
+                        }
+                        throw connectErr;
+                    }
                 },
                 8,
                 350
