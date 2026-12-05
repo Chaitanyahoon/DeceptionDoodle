@@ -167,6 +167,7 @@ const GameRoom = () => {
         if (!isHost) {
             clearSession();
         }
+        peerManager.isHost = false;
 
         navigate('/');
     };
@@ -217,7 +218,12 @@ const GameRoom = () => {
     }, [applyStrokeAction]);
 
     // Host Logic
-    const isHost = peerId === roomId;
+    const isHost = Boolean(peerId && peerId === roomId);
+    useEffect(() => {
+        if (isInitialized) {
+            peerManager.isHost = isHost;
+        }
+    }, [isInitialized, isHost]);
     const hostLogic = useGameHost(
         isHost,
         playerName,
@@ -238,6 +244,17 @@ const GameRoom = () => {
     const activePlayerCount = Math.max(1, gameState.players.filter(p => p.isConnected !== false).length);
     const activeSpectatorCount = (gameState.spectators || []).filter(s => s.isConnected !== false).length;
     const wasPublishedRef = useRef(false);
+    const [usingCloudFallback, setUsingCloudFallback] = useState(() => peerManager.isUsingFallbackSignaling());
+
+    useEffect(() => {
+        const handleSignalingChange = () => {
+            setUsingCloudFallback(peerManager.isUsingFallbackSignaling());
+        };
+        peerManager.on('SIGNALING_CHANGE', handleSignalingChange);
+        return () => {
+            peerManager.off('SIGNALING_CHANGE', handleSignalingChange);
+        };
+    }, []);
 
     // Publish and heartbeat room metadata cleanly while host has Public visibility enabled
     useEffect(() => {
@@ -286,7 +303,8 @@ const GameRoom = () => {
         gameState.currentState,
         gameState.round,
         activePlayerCount,
-        activeSpectatorCount
+        activeSpectatorCount,
+        usingCloudFallback
     ]);
 
     useEffect(() => {
@@ -712,9 +730,18 @@ const GameRoom = () => {
         <div className="flex flex-col h-[100dvh] bg-paper overflow-hidden relative selection:bg-yellow-200">
             {/* Reconnecting Banner */}
             {!isHost && connectionStatus === 'connecting' && (
-                <div className="absolute top-0 left-0 right-0 z-[60] bg-yellow-400 border-b-[3px] border-black p-2 flex items-center justify-center gap-2 animate-in slide-in-from-top">
-                    <div className="w-3 h-3 bg-red-500 rounded-full animate-ping" />
-                    <span className="font-black font-mono text-sm uppercase">Reconnecting...</span>
+                <div className="absolute top-0 left-0 right-0 z-[60] bg-yellow-400 border-b-[3px] border-black px-3 py-2 flex items-center justify-center gap-2.5 animate-in slide-in-from-top text-black">
+                    <div className="w-3 h-3 bg-red-500 rounded-full animate-ping shrink-0" />
+                    <span className="font-black font-mono text-xs sm:text-sm uppercase">
+                        {usingCloudFallback ? 'Reconnecting via backup server...' : 'Reconnecting...'}
+                    </span>
+                    <button
+                        type="button"
+                        onClick={() => void clientLogic.connectToHost(true)}
+                        className="px-2.5 py-0.5 rounded-lg border-2 border-black bg-white hover:bg-yellow-100 text-black text-xs font-black uppercase shadow-cartoon-sm"
+                    >
+                        Retry
+                    </button>
                 </div>
             )}
 

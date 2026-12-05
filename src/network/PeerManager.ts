@@ -2,7 +2,7 @@ import { Peer } from 'peerjs';
 import type { DataConnection } from 'peerjs';
 import type { ProtocolMessage } from './types';
 
-export type PeerEvent = 'CONNECT' | 'DISCONNECT' | 'DATA';
+export type PeerEvent = 'CONNECT' | 'DISCONNECT' | 'DATA' | 'SIGNALING_CHANGE';
 
 export interface SignalingServerConfig {
     host: string;
@@ -21,6 +21,7 @@ export interface PeerNetworkConfig {
 
 export interface PeerInitializeOptions {
     forceCloudSignaling?: boolean;
+    preserveConnections?: boolean;
 }
 
 export interface PeerConnectOptions {
@@ -39,6 +40,8 @@ type EventPayload<E extends PeerEvent> = E extends 'CONNECT' | 'DISCONNECT'
     ? string
     : E extends 'DATA'
     ? { peerId: string; data: ProtocolMessage }
+    : E extends 'SIGNALING_CHANGE'
+    ? PeerNetworkInfo
     : never;
 
 type EventCallback<E extends PeerEvent> = (payload: EventPayload<E>) => void;
@@ -96,6 +99,7 @@ const parseClientEnvSignaling = (): {
 
 export class PeerManager {
     private peer: Peer | null = null;
+    private retiredPeers: Peer[] = [];
     private peerFactory: PeerFactory;
     private connections: Map<string, DataConnection> = new Map();
     private pendingConnects: Map<string, Promise<void>> = new Map();
@@ -104,6 +108,7 @@ export class PeerManager {
     private reconnectAttempts: number = 0;
     private maxReconnectAttempts: number = 5;
     private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    private hostFailoverTimer: ReturnType<typeof setTimeout> | null = null;
     private initPromise: Promise<string> | null = null;
     private networkConfigPromise: Promise<PeerNetworkConfig> | null = null;
     private lastNetworkConfig: PeerNetworkConfig | null = null;
@@ -145,6 +150,21 @@ export class PeerManager {
         };
     }
 
+    isSignalingDisconnected(): boolean {
+        return !this.peer || this.peer.destroyed || Boolean(this.peer.disconnected);
+    }
+
+    hasOpenConnection(peerId?: string): boolean {
+        if (peerId) {
+            const conn = this.connections.get(peerId);
+            return Boolean(conn && conn.open);
+        }
+        for (const conn of this.connections.values()) {
+            if (conn.open) return true;
+        }
+        return false;
+    }
+
     /**
      * Nudge signaling WebSocket reconnect immediately if socket dropped while browser tab slept.
      */
@@ -161,6 +181,7 @@ export class PeerManager {
                 console.warn('Signaling reconnect attempt failed:', err);
                 this.attemptReconnection();
             }
+            this.scheduleHostCloudFailover();
         }
         return true;
     }
@@ -170,6 +191,40 @@ export class PeerManager {
             clearTimeout(this.reconnectTimer);
             this.reconnectTimer = null;
         }
+    }
+
+    private clearHostFailoverTimer(): void {
+        if (this.hostFailoverTimer) {
+            clearTimeout(this.hostFailoverTimer);
+            this.hostFailoverTimer = null;
+        }
+    }
+
+    private scheduleHostCloudFailover(delayMs = 2500): void {
+        if (this._isDestroyed || !this.isHost || !this.myId || !this.canFallbackToCloud()) {
+            return;
+        }
+        if (this.hostFailoverTimer || this.initPromise) {
+            return;
+        }
+        this.hostFailoverTimer = setTimeout(() => {
+            this.hostFailoverTimer = null;
+            if (
+                this._isDestroyed ||
+                !this.isHost ||
+                !this.myId ||
+                !this.canFallbackToCloud() ||
+                !this.isSignalingDisconnected()
+            ) {
+                return;
+            }
+            console.warn(
+                `Host signaling (${this.activeSignalingHost}) unreachable mid-game; activating PeerJS cloud standby...`
+            );
+            void this.initialize(this.myId, { forceCloudSignaling: true, preserveConnections: true }).catch(err => {
+                console.warn('Host cloud failover failed:', err);
+            });
+        }, delayMs);
     }
 
     /**
@@ -256,18 +311,32 @@ export class PeerManager {
         idToClaim: string,
         iceServers: RTCIceServer[],
         target: SignalingServerConfig | undefined,
-        timeoutMs: number
+        timeoutMs: number,
+        preserveConnections = false
     ): Promise<string> {
         return new Promise((resolve, reject) => {
             if (this.peer) {
-                try {
-                    this.peer.destroy();
-                } catch {
-                    // Ignore cleanup errors on re-init
+                if (preserveConnections && this.hasOpenConnection()) {
+                    // Close dead signaling socket while leaving open P2P DataChannels uninterrupted
+                    try {
+                        if (typeof this.peer.disconnect === 'function') {
+                            this.peer.disconnect();
+                        }
+                    } catch {
+                        // Ignore disconnect errors on retired peer
+                    }
+                    this.retiredPeers.push(this.peer);
+                } else {
+                    try {
+                        this.peer.destroy();
+                    } catch {
+                        // Ignore cleanup errors on re-init
+                    }
                 }
                 this.peer = null;
             }
             this.clearReconnectTimer();
+            this.clearHostFailoverTimer();
 
             const peerOptions: Record<string, unknown> = {
                 debug: 1,
@@ -313,6 +382,7 @@ export class PeerManager {
                 if (this.peer !== peer) return;
                 this.myId = id;
                 this.reconnectAttempts = 0;
+                this.clearHostFailoverTimer();
                 if (!settled) {
                     settled = true;
                     resolve(id);
@@ -363,7 +433,11 @@ export class PeerManager {
                     !this._isDestroyed &&
                     (errType === 'network' || errType === 'server-error' || errType === 'socket-error')
                 ) {
-                    this.attemptReconnection();
+                    if (this.isHost && this.canFallbackToCloud()) {
+                        this.scheduleHostCloudFailover(500);
+                    } else {
+                        this.attemptReconnection();
+                    }
                 }
             });
 
@@ -371,6 +445,9 @@ export class PeerManager {
                 if (peer !== this.peer || this._isDestroyed) return;
                 console.warn('Peer disconnected from signaling server. Attempting to reconnect...');
                 this.attemptReconnection();
+                if (this.isHost && this.canFallbackToCloud()) {
+                    this.scheduleHostCloudFailover(2500);
+                }
             });
 
             peer.on('close', () => {
@@ -386,6 +463,7 @@ export class PeerManager {
      */
     initialize(hostId?: string, options?: PeerInitializeOptions): Promise<string> {
         const forceCloud = Boolean(options?.forceCloudSignaling);
+        const preserveConnections = Boolean(options?.preserveConnections);
         if (
             this.isReady() &&
             (!hostId || hostId === this.myId) &&
@@ -422,11 +500,19 @@ export class PeerManager {
                             idToClaim,
                             config.iceServers,
                             target,
-                            timeoutMs
+                            timeoutMs,
+                            preserveConnections
                         );
+                        const prevHost = this.activeSignalingHost;
+                        const prevFallback = this._usingFallbackSignaling;
                         this.activeSignalingHost = target ? target.host : '0.peerjs.com';
-                        this._usingFallbackSignaling =
-                            !forceCloud && Boolean(config.signaling) && target === undefined;
+                        this._usingFallbackSignaling = Boolean(config.signaling) && target === undefined;
+                        if (
+                            prevHost !== this.activeSignalingHost ||
+                            prevFallback !== this._usingFallbackSignaling
+                        ) {
+                            this.emit('SIGNALING_CHANGE', this.getNetworkInfo());
+                        }
                         return openedId;
                     } catch (err) {
                         lastError = err;
@@ -720,11 +806,8 @@ export class PeerManager {
     destroy(): void {
         this._isDestroyed = true;
 
-        // Clear reconnect timer
-        if (this.reconnectTimer) {
-            clearTimeout(this.reconnectTimer);
-            this.reconnectTimer = null;
-        }
+        this.clearReconnectTimer();
+        this.clearHostFailoverTimer();
 
         // Close all connections
         this.connections.forEach(conn => {
@@ -738,7 +821,16 @@ export class PeerManager {
         this.pendingConnects.clear();
         this.connectRejectors.clear();
 
-        // Destroy peer
+        // Destroy retired peers and active peer
+        this.retiredPeers.forEach(oldPeer => {
+            try {
+                oldPeer.destroy();
+            } catch {
+                // Ignore retired peer cleanup error
+            }
+        });
+        this.retiredPeers = [];
+
         if (this.peer) {
             try {
                 this.peer.destroy();

@@ -19,14 +19,10 @@ export const useGameClient = (
 
     const monitorRef = useRef<ConnectionMonitor | null>(null);
     const isConnectingRef = useRef(false);
+    const connectRunIdRef = useRef(0);
     const isUnmountedRef = useRef(false);
-    const connectionStatusRef = useRef<ConnectionStatus>(connectionStatus);
     const onRemoteStrokeRef = useRef(onRemoteStroke);
     const joinInfoRef = useRef({ name: myName, avatarId: myAvatarId });
-
-    useEffect(() => {
-        connectionStatusRef.current = connectionStatus;
-    }, [connectionStatus]);
 
     useEffect(() => {
         onRemoteStrokeRef.current = onRemoteStroke;
@@ -39,7 +35,7 @@ export const useGameClient = (
     useEffect(() => {
         isUnmountedRef.current = false;
         if (!isHost) {
-            monitorRef.current = new ConnectionMonitor(4000, 12000);
+            monitorRef.current = new ConnectionMonitor(4000, 15000);
         }
         return () => {
             isUnmountedRef.current = true;
@@ -61,9 +57,12 @@ export const useGameClient = (
             if (isHost) setConnectionStatus('connected');
             return;
         }
-        if (isConnectingRef.current || isUnmountedRef.current) {
+        if ((isConnectingRef.current && !forceReconnect) || isUnmountedRef.current) {
             return;
         }
+
+        const runId = ++connectRunIdRef.current;
+        const isStaleRun = () => isUnmountedRef.current || connectRunIdRef.current !== runId;
 
         isConnectingRef.current = true;
         setConnectionStatus('connecting');
@@ -73,22 +72,35 @@ export const useGameClient = (
             if (!peerManager.isReady() || !peerManager.ensureSignalingConnected()) {
                 await peerManager.initialize(peerManager.myId || undefined);
             }
+            if (isStaleRun()) return;
 
             let attempt = 0;
             let switchedToCloud = false;
             await retryWithBackoff(
                 async () => {
-                    if (isUnmountedRef.current) throw new Error('Unmounted');
+                    if (isStaleRun()) throw new Error('Superseded');
                     const shouldForce = forceReconnect || attempt > 0;
                     attempt++;
                     peerManager.ensureSignalingConnected();
+
+                    if (
+                        !switchedToCloud &&
+                        peerManager.isSignalingDisconnected() &&
+                        peerManager.canFallbackToCloud()
+                    ) {
+                        switchedToCloud = true;
+                        console.warn('Primary signaling disconnected; switching to PeerJS cloud before dialing host...');
+                        await peerManager.initialize(peerManager.myId || undefined, { forceCloudSignaling: true });
+                    }
+
+                    const dialTimeout = peerManager.canFallbackToCloud() ? 4500 : 8000;
                     try {
-                        await peerManager.connect(hostId, { force: shouldForce, timeoutMs: 8000 });
+                        await peerManager.connect(hostId, { force: shouldForce, timeoutMs: dialTimeout });
                     } catch (connectErr) {
-                        const errType = (connectErr as { type?: string } | null)?.type;
-                        if (!switchedToCloud && errType === 'peer-unavailable' && peerManager.canFallbackToCloud()) {
+                        if (isStaleRun()) throw connectErr;
+                        if (!switchedToCloud && peerManager.canFallbackToCloud()) {
                             switchedToCloud = true;
-                            console.warn(`Host ${hostId} unavailable on primary signaling; retrying via PeerJS cloud...`);
+                            console.warn(`Host ${hostId} unreachable on primary signaling; retrying via PeerJS cloud...`, connectErr);
                             await peerManager.initialize(peerManager.myId || undefined, { forceCloudSignaling: true });
                             await peerManager.connect(hostId, { force: true, timeoutMs: 8000 });
                             return;
@@ -96,11 +108,11 @@ export const useGameClient = (
                         throw connectErr;
                     }
                 },
-                8,
+                5,
                 350
             );
 
-            if (isUnmountedRef.current) return;
+            if (isStaleRun()) return;
 
             setIsConnected(true);
             setConnectionStatus('connected');
@@ -121,13 +133,15 @@ export const useGameClient = (
                 joinGame(name, avatarId);
             }
         } catch (err) {
-            if (!isUnmountedRef.current) {
+            if (!isStaleRun()) {
                 console.error('Connection failed after retries', err);
                 setIsConnected(false);
                 setConnectionStatus('error');
             }
         } finally {
-            isConnectingRef.current = false;
+            if (connectRunIdRef.current === runId) {
+                isConnectingRef.current = false;
+            }
         }
     }, [hostId, isHost, joinGame]);
 
@@ -154,7 +168,7 @@ export const useGameClient = (
         const handleResume = () => {
             if (typeof document !== 'undefined' && document.hidden) return;
             peerManager.ensureSignalingConnected();
-            if (connectionStatusRef.current !== 'connected' || monitorRef.current?.isLikelyDisconnected()) {
+            if (!peerManager.hasOpenConnection(hostId) || monitorRef.current?.isLikelyDisconnected()) {
                 void connectToHost(true);
             } else {
                 peerManager.send(hostId, { type: 'PING', payload: {} });

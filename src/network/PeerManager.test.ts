@@ -308,4 +308,71 @@ describe('PeerManager', () => {
 
         manager.destroy();
     });
+
+    test('host fails over to 0.peerjs.com when Render drops mid-game while preserving active DataChannels', async () => {
+        vi.useFakeTimers();
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+            ok: true,
+            json: async () => ({
+                iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }],
+                signaling: { host: 'sleepy-render.onrender.com', port: 443, path: '/', secure: true, key: 'peerjs' },
+                allowCloudFallback: true
+            })
+        } as Response);
+
+        const createdPeers: FakePeer[] = [];
+        const disconnectCalls: FakePeer[] = [];
+        const manager = new PeerManager((id, options) => {
+            const fake = new FakePeer(id, options);
+            (fake as unknown as { disconnect?: () => void }).disconnect = () => {
+                fake.disconnected = true;
+                disconnectCalls.push(fake);
+            };
+            createdPeers.push(fake);
+            queueMicrotask(() => fake.emit('open', id));
+            return fake as unknown as Peer;
+        });
+
+        await manager.initialize('HOST_MID');
+        manager.isHost = true;
+
+        const liveConn = new FakeDataConnection('PLAYER_1');
+        liveConn.open = true;
+        createdPeers[0].emit('connection', liveConn);
+        expect(manager.hasOpenConnection('PLAYER_1')).toBe(true);
+
+        const signalingChanges: Array<{ signalingHost: string; usingFallbackSignaling: boolean }> = [];
+        manager.on('SIGNALING_CHANGE', (info) => {
+            signalingChanges.push({
+                signalingHost: info.signalingHost,
+                usingFallbackSignaling: info.usingFallbackSignaling
+            });
+        });
+
+        // Simulate Render WebSocket dropping mid-game
+        createdPeers[0].disconnected = true;
+        createdPeers[0].emit('disconnected');
+        expect(manager.isSignalingDisconnected()).toBe(true);
+
+        await vi.advanceTimersByTimeAsync(2600);
+
+        expect(createdPeers).toHaveLength(2);
+        expect(createdPeers[1].id).toBe('HOST_MID');
+        expect(createdPeers[1].options.host).toBeUndefined();
+        expect(createdPeers[0].destroyed).toBe(false);
+        expect(disconnectCalls).toContain(createdPeers[0]);
+        expect(liveConn.closedCount).toBe(0);
+        expect(manager.hasOpenConnection('PLAYER_1')).toBe(true);
+        expect(manager.isUsingFallbackSignaling()).toBe(true);
+        expect(signalingChanges).toEqual([{ signalingHost: '0.peerjs.com', usingFallbackSignaling: true }]);
+
+        // Reconnecting/late-joining guest reaches Host via standby cloud Peer
+        const cloudGuest = new FakeDataConnection('PLAYER_2');
+        cloudGuest.open = true;
+        createdPeers[1].emit('connection', cloudGuest);
+        expect(manager.hasOpenConnection('PLAYER_2')).toBe(true);
+
+        vi.useRealTimers();
+        manager.destroy();
+    });
 });
