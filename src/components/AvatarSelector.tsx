@@ -6,17 +6,12 @@ import {
     AVATAR_GEAR,
     AVATAR_HATS,
     DoodleAvatar,
-    EYE_CATEGORIES,
-    GEAR_CATEGORIES,
-    HAT_CATEGORIES,
     encodeAvatarTraits,
     getAvatarById,
     getCompatibleEyes,
-    isEyeCompatibleWithHat,
     parseAvatarTraits,
     randomizeAvatarTraits,
     resolveCompatibleTraits,
-    type AvatarCategoryGroup,
     type AvatarTraits
 } from '../data/avatars';
 import { ChevronLeft, ChevronRight, Shuffle } from 'lucide-react';
@@ -31,86 +26,61 @@ type SelectorMode = 'preset' | 'color' | 'hat' | 'eyes' | 'gear';
 
 const HAT_LABELS: Record<(typeof AVATAR_HATS)[number], string> = {
     none: 'None',
-    ironhelm: 'Iron Faceplate',
-    thorwing: 'Thor Wings',
-    caphelm: 'Cap Helmet',
+    ironhelm: 'Mech Helm',
+    thorwing: 'Winged Helm',
+    caphelm: 'Star Helm',
     spideymask: 'Web Mask',
-    lokihorns: 'Trickster',
-    wolvie: 'Feral Cowl',
-    opticcowl: 'X-Cowl',
-    magneto: 'Master Helm',
-    panther: 'Panther',
+    lokihorns: 'Horned Crown',
+    wolvie: 'Spiky Cowl',
+    opticcowl: 'Visor Cowl',
+    magneto: 'Royal Helm',
+    panther: 'Cat Mask',
     stormcrown: 'Mystic Hair',
-    hulkhair: 'Gamma Hair',
+    hulkhair: 'Wild Hair',
     batcowl: 'Bat Cowl',
     supercurl: 'Hero Curl',
-    herohair: 'Hero Hair'
+    herohair: 'Side Part'
 };
 
 const EYE_LABELS: Record<(typeof AVATAR_EYES)[number], string> = {
     happy: 'Happy',
     shades: 'Shades',
     wink: 'Wink',
-    visor: 'Visor',
-    sus: 'Sus',
-    ironlights: 'Arc Eyes',
-    spidey: 'Web Lenses',
-    rubyvisor: 'Optic Beam',
+    visor: 'Tech Visor',
+    sus: 'Suspicious',
+    ironlights: 'Glow Eyes',
+    spidey: 'Mask Lenses',
+    rubyvisor: 'Laser Visor',
     thunder: 'Lightning',
-    eyepatch: 'Director',
+    eyepatch: 'Eyepatch',
     mysticglow: 'Cosmic',
-    heatvision: 'Heat Vision'
+    heatvision: 'Heat Eyes'
 };
 
 const GEAR_LABELS: Record<(typeof AVATAR_GEAR)[number], string> = {
     none: 'None',
-    mjolnir: 'Thor Hammer',
-    vibshield: 'Cap Shield',
-    arcreactor: 'Arc Core',
+    mjolnir: 'Hammer',
+    vibshield: 'Shield',
+    arcreactor: 'Chest Core',
     claws: 'Claws',
-    vibranium: 'Panther Suit',
-    xstrap: 'X-Harness',
-    cape: 'Hero Cape',
-    spideyweb: 'Web Sling',
-    gauntlet: 'Smash Fist',
+    vibranium: 'Armor Trim',
+    xstrap: 'Chest Strap',
+    cape: 'Cape',
+    spideyweb: 'Web Gear',
+    gauntlet: 'Power Fist',
     mysticring: 'Magic Ring',
-    bow: 'Power Bow',
-    batarang: 'Batarang',
+    bow: 'Bow',
+    batarang: 'Bat Dart',
     batcrest: 'Bat Emblem',
-    supercrest: 'S-Emblem'
+    supercrest: 'Hero Emblem'
 };
 
 const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSelect, compact = false }) => {
     const [mode, setMode] = useState<SelectorMode>('preset');
-    const [subCategory, setSubCategory] = useState<string>('all');
     const { name, traits } = parseAvatarTraits(currentAvatarId);
     const presetIndex = AVATARS.findIndex(a => a.id === currentAvatarId);
     const colorHex = AVATAR_COLORS[traits.colorIndex]?.hex || AVATAR_COLORS[0].hex;
-
-    const selectMode = (nextMode: SelectorMode) => {
-        setMode(nextMode);
-        setSubCategory('all');
-    };
-
-    const activeCategoryConfig: {
-        field: 'hat' | 'eyes' | 'gear';
-        groups: readonly AvatarCategoryGroup<string>[];
-        labels: Record<string, string>;
-        allItems: readonly string[];
-    } | null =
-        mode === 'hat'
-            ? { field: 'hat', groups: HAT_CATEGORIES, labels: HAT_LABELS, allItems: AVATAR_HATS }
-            : mode === 'eyes'
-              ? { field: 'eyes', groups: EYE_CATEGORIES, labels: EYE_LABELS, allItems: AVATAR_EYES }
-              : mode === 'gear'
-                ? { field: 'gear', groups: GEAR_CATEGORIES, labels: GEAR_LABELS, allItems: AVATAR_GEAR }
-                : null;
-
-    const visibleCategoryItems = activeCategoryConfig
-        ? subCategory === 'all'
-            ? activeCategoryConfig.allItems
-            : activeCategoryConfig.groups.find(g => g.id === subCategory)?.items ?? activeCategoryConfig.allItems
-        : [];
+    const compatibleEyes = getCompatibleEyes(traits.hat);
 
     const applyTraitUpdate = (patch: Partial<AvatarTraits>) => {
         onSelect(encodeAvatarTraits(resolveCompatibleTraits({ ...traits, ...patch })));
@@ -136,17 +106,11 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSele
         }
 
         if (mode === 'hat') {
-            const pool = visibleCategoryItems as readonly AvatarTraits['hat'][];
-            applyTraitUpdate({ hat: cycleTrait(pool, traits.hat, dir) });
+            applyTraitUpdate({ hat: cycleTrait(AVATAR_HATS, traits.hat, dir) });
         } else if (mode === 'eyes') {
-            const compatibleInCategory = (visibleCategoryItems as readonly AvatarTraits['eyes'][]).filter(eye =>
-                isEyeCompatibleWithHat(traits.hat, eye)
-            );
-            const pool = compatibleInCategory.length > 0 ? compatibleInCategory : getCompatibleEyes(traits.hat);
-            applyTraitUpdate({ eyes: cycleTrait(pool, traits.eyes, dir) });
+            applyTraitUpdate({ eyes: cycleTrait(compatibleEyes, traits.eyes, dir) });
         } else if (mode === 'gear') {
-            const pool = visibleCategoryItems as readonly AvatarTraits['gear'][];
-            applyTraitUpdate({ gear: cycleTrait(pool, traits.gear, dir) });
+            applyTraitUpdate({ gear: cycleTrait(AVATAR_GEAR, traits.gear, dir) });
         }
     };
 
@@ -172,6 +136,45 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSele
             default:
                 return name;
         }
+    })();
+
+    const modeStatus = (() => {
+        if (mode === 'preset') {
+            return {
+                label: 'Use arrows to browse characters',
+                count: `${presetIndex === -1 ? 'Custom' : `${presetIndex + 1}/${AVATARS.length}`}`,
+                canReset: currentAvatarId !== AVATARS[0].id,
+                reset: () => onSelect(AVATARS[0].id)
+            };
+        }
+        if (mode === 'hat') {
+            const idx = AVATAR_HATS.indexOf(traits.hat);
+            return {
+                label: HAT_LABELS[traits.hat],
+                count: `${idx + 1}/${AVATAR_HATS.length}`,
+                canReset: traits.hat !== 'none',
+                reset: () => applyTraitUpdate({ hat: 'none' })
+            };
+        }
+        if (mode === 'eyes') {
+            const idx = compatibleEyes.indexOf(traits.eyes);
+            return {
+                label: EYE_LABELS[traits.eyes],
+                count: `${(idx === -1 ? 0 : idx) + 1}/${compatibleEyes.length}`,
+                canReset: traits.eyes !== 'happy',
+                reset: () => applyTraitUpdate({ eyes: 'happy' })
+            };
+        }
+        if (mode === 'gear') {
+            const idx = AVATAR_GEAR.indexOf(traits.gear);
+            return {
+                label: GEAR_LABELS[traits.gear],
+                count: `${idx + 1}/${AVATAR_GEAR.length}`,
+                canReset: traits.gear !== 'none',
+                reset: () => applyTraitUpdate({ gear: 'none' })
+            };
+        }
+        return null;
     })();
 
     return (
@@ -242,7 +245,7 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSele
                                 type="button"
                                 role="tab"
                                 aria-selected={mode === item.id}
-                                onClick={() => selectMode(item.id)}
+                                onClick={() => setMode(item.id)}
                                 className={`py-1.5 px-1 text-[11px] font-black uppercase rounded-xl border-2 border-black transition-colors ${
                                     mode === item.id
                                         ? 'bg-primary text-black shadow-cartoon-sm'
@@ -254,7 +257,7 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSele
                         ))}
                     </div>
 
-                    {mode === 'color' && (
+                    {mode === 'color' ? (
                         <div className="flex flex-wrap justify-center gap-1.5 pt-0.5" aria-label="Color swatches">
                             {AVATAR_COLORS.map((c, idx) => (
                                 <button
@@ -263,82 +266,34 @@ const AvatarSelector: React.FC<AvatarSelectorProps> = ({ currentAvatarId, onSele
                                     title={c.label}
                                     aria-label={`Color ${c.label}`}
                                     onClick={() => applyTraitUpdate({ colorIndex: idx })}
-                                    className={`w-6 h-6 rounded-full border-2 border-black transition-transform ${
+                                    className={`w-5 h-5 sm:w-[22px] sm:h-[22px] rounded-full border-2 border-black transition-transform ${
                                         traits.colorIndex === idx ? 'scale-110 ring-2 ring-black' : 'hover:scale-105'
                                     }`}
                                     style={{ backgroundColor: c.hex }}
                                 />
                             ))}
                         </div>
-                    )}
-
-                    {activeCategoryConfig && (
-                        <div className="space-y-1.5 pt-0.5" aria-label={`${mode} category selector`}>
-                            <div className="flex flex-wrap justify-center gap-1">
-                                <button
-                                    key="all"
-                                    type="button"
-                                    aria-pressed={subCategory === 'all'}
-                                    onClick={() => setSubCategory('all')}
-                                    className={`px-2 py-0.5 text-[10px] font-black uppercase rounded-lg border-2 border-black ${
-                                        subCategory === 'all'
-                                            ? 'bg-[#93C5FD] text-black shadow-[1.5px_1.5px_0px_#000]'
-                                            : 'bg-white text-gray-700 hover:bg-gray-100'
-                                    }`}
-                                >
-                                    All
-                                </button>
-                                {activeCategoryConfig.groups.map(group => (
+                    ) : modeStatus ? (
+                        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 border-2 border-black">
+                            <span className="text-[11px] font-bold text-gray-700 truncate">
+                                {modeStatus.label}
+                            </span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                                <span className="text-[10px] font-mono font-black text-gray-500">
+                                    {modeStatus.count}
+                                </span>
+                                {modeStatus.canReset && (
                                     <button
-                                        key={group.id}
                                         type="button"
-                                        aria-pressed={subCategory === group.id}
-                                        onClick={() => setSubCategory(group.id)}
-                                        className={`px-2 py-0.5 text-[10px] font-black uppercase rounded-lg border-2 border-black ${
-                                            subCategory === group.id
-                                                ? 'bg-[#93C5FD] text-black shadow-[1.5px_1.5px_0px_#000]'
-                                                : 'bg-white text-gray-700 hover:bg-gray-100'
-                                        }`}
+                                        onClick={modeStatus.reset}
+                                        className="px-2 py-0.5 rounded-md border-2 border-black bg-white hover:bg-yellow-100 font-black text-[10px] uppercase text-black"
                                     >
-                                        {group.label}
+                                        Reset
                                     </button>
-                                ))}
-                            </div>
-
-                            <div className="flex flex-wrap justify-center gap-1.5 max-h-20 overflow-y-auto py-0.5 px-1">
-                                {visibleCategoryItems.map(item => {
-                                    const compatible =
-                                        activeCategoryConfig.field !== 'eyes' ||
-                                        isEyeCompatibleWithHat(traits.hat, item as AvatarTraits['eyes']);
-                                    const selected = traits[activeCategoryConfig.field] === item;
-                                    const label = activeCategoryConfig.labels[item] || item;
-
-                                    return (
-                                        <button
-                                            key={item}
-                                            type="button"
-                                            disabled={!compatible}
-                                            title={
-                                                compatible
-                                                    ? label
-                                                    : `${label} is blocked by ${HAT_LABELS[traits.hat]} to avoid overlap`
-                                            }
-                                            onClick={() => applyTraitUpdate({ [activeCategoryConfig.field]: item } as Partial<AvatarTraits>)}
-                                            className={`px-2 py-1 text-[10px] font-black rounded-lg border-2 border-black ${
-                                                selected
-                                                    ? 'bg-[#FFEB3B] text-black shadow-[1.5px_1.5px_0px_#000]'
-                                                    : compatible
-                                                      ? 'bg-white text-black hover:bg-yellow-50'
-                                                      : 'bg-gray-100 text-gray-400 opacity-45 cursor-not-allowed'
-                                            }`}
-                                        >
-                                            {label}
-                                        </button>
-                                    );
-                                })}
+                                )}
                             </div>
                         </div>
-                    )}
+                    ) : null}
                 </div>
             )}
         </div>
