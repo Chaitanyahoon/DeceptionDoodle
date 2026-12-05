@@ -238,8 +238,8 @@ const GameRoom = () => {
         () => canvasRef.current?.exportImage() || ''
     );
 
-    // Client Logic
-    const clientLogic = useGameClient(roomId, playerName, avatarId, isHost, handleRemoteStroke);
+    // Client Logic (wait until PeerContext finishes initializing local peerId before dialing)
+    const clientLogic = useGameClient(isInitialized ? roomId : undefined, playerName, avatarId, isHost, handleRemoteStroke);
 
     // Unified State (declared before Public Room heartbeat effects reference gameState)
     const gameState = isHost ? hostLogic.gameState : clientLogic.gameState;

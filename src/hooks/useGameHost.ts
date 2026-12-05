@@ -748,16 +748,24 @@ export const useGameHost = (
                 };
             }
 
-            // Reclaim seat + score if a disconnected player reloads with a rotated peerId mid-match
-            const offlineSeat =
-                !isHostPlayer && prev.currentState !== 'LOBBY'
-                    ? prev.players.find(
-                          p => !p.isHost && p.isConnected === false && p.name.toLowerCase() === cleanName.toLowerCase()
-                      )
-                    : undefined;
-            if (offlineSeat) {
-                const oldId = offlineSeat.id;
+            // Reclaim seat + score if a disconnected or reloading player reconnects with a rotated peerId
+            const reconnectingSeat = !isHostPlayer
+                ? prev.players.find(
+                      p =>
+                          !p.isHost &&
+                          p.name.toLowerCase() === cleanName.toLowerCase() &&
+                          (p.isConnected === false || disconnectGraceTimersRef.current.has(p.id))
+                  )
+                : undefined;
+            if (reconnectingSeat) {
+                const oldId = reconnectingSeat.id;
+                clearDisconnectGrace(oldId);
                 drawerQueueRef.current = drawerQueueRef.current.map(qid => (qid === oldId ? id : qid));
+                const prevVote = votesRef.current.get(oldId);
+                if (prevVote !== undefined) {
+                    votesRef.current.delete(oldId);
+                    votesRef.current.set(id, prevVote);
+                }
                 return {
                     ...prev,
                     currentDrawerId: prev.currentDrawerId === oldId ? id : prev.currentDrawerId,
